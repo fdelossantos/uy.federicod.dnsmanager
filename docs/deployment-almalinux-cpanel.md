@@ -79,3 +79,9 @@ curl -i https://federicod.com/
 ```
 
 Protected routes must redirect to the Universidad ORT Entra tenant when `Authentication__Provider=Entra`.
+
+## Mantenimiento de dependencias y permisos
+
+En este host compartido, `/home/fdcom/apps/dnsmanager/releases` y los directorios de entrega deben permitir acceso únicamente a `fdcom` y root. Apache envía las peticiones por HTTP a Kestrel y no necesita recorrer las entregas. La configuración de la aplicación debe tener modo 0600. Mantener el fichero de entorno de systemd protegido como arriba.
+
+Antes de reemplazar una entrega, cotejar el identificador del código servido y el manifiesto NuGet de la release. Si una entrega histórica contiene vistas compiladas que difieren del árbol Git limpio, un mantenimiento exclusivo de dependencias puede conservar el ejecutable, los ensamblados propios y los contenidos instalados e incorporar las dependencias y el manifiesto de la publicación compatible. Verificar los hashes de los archivos conservados, probar el directorio nuevo con Entra en loopback y conservar la entrega anterior como reversión. Validar el endpoint de salud y los desafíos de autenticación después de activar el enlace. Para auditar todas las dependencias se puede usar `dotnet restore -p:NuGetAuditMode=all`.

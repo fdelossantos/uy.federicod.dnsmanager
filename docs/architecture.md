@@ -84,3 +84,7 @@ La redireccion HTTP a HTTPS se fuerza tambien en el virtual host publico. Las ru
 - Los secretos deben permanecer fuera del repositorio y del publish output.
 - La eliminacion de un dominio debe considerar tanto el FQDN base como sus registros descendientes.
 - El limite de 200 registros por zona es una proteccion deliberada y no debe quitarse sin una decision operativa explicita.
+
+## Actualización de dependencias del 24 de noviembre de 2026
+
+La aplicación conserva el destino `net8.0`. Los paquetes de autenticación usan la última revisión 8.0.34 del framework y resuelven las dos bibliotecas JWT en 7.7.3. Se fija Azure.Identity 1.11.4 para incorporar las correcciones de identidad y resolver MSAL 4.61.3. Las referencias explícitas de caché y ASN.1 evitan restaurar dependencias transitivas de prepublicación con avisos de seguridad. MySqlConnector 2.6.2 conserva la integración con la base existente. La migración de .NET 8, cuyo soporte terminó el 10 de noviembre de 2026, requiere una entrega independiente.
