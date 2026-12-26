@@ -1,11 +1,11 @@
 @{
-    var examples = new[] {
-        new { Type = "A", Title = "Dirección IPv4", Description = "Conecta un nombre con la dirección IPv4 del servidor que aloja tu aplicación.", Name = "web.grupo7.example", Answer = "192.0.2.10" },
-        new { Type = "CNAME", Title = "Alias de un nombre", Description = "Hace que un nombre apunte a otro. Es útil cuando tu plataforma te da un nombre de destino en lugar de una IP.", Name = "www.grupo7.example", Answer = "web.grupo7.example." },
-        new { Type = "TXT", Title = "Registro de texto", Description = "Publica texto que otros servicios pueden leer, por ejemplo para verificar que controlás un nombre.", Name = "prueba.grupo7.example", Answer = "\"hola-dns\"" },
-        new { Type = "MX", Title = "Servidor de correo", Description = "Indica adónde enviar el correo de un dominio. El servidor con el número de prioridad más bajo se intenta primero.", Name = "grupo7.example", Answer = "10 correo.grupo7.example." },
-        new { Type = "NS", Title = "Servidor de nombres", Description = "Indica qué servidor tiene autoridad sobre una zona. Usá este tipo para delegar un subdominio a otro proveedor.", Name = "grupo7.example", Answer = "ns1.proveedor.example." }
-    };
+    DnsQueryExample[] examples = [
+        new("A", "Dirección IPv4", "Conecta un nombre con la dirección IPv4 del servidor que aloja tu aplicación.", "web.grupo7.example", "192.0.2.10"),
+        new("CNAME", "Alias de un nombre", "Hace que un nombre apunte a otro. Es útil cuando tu plataforma te da un nombre de destino en lugar de una IP.", "www.grupo7.example", "web.grupo7.example"),
+        new("TXT", "Registro de texto", "Publica texto que otros servicios pueden leer, por ejemplo para verificar que controlás un nombre.", "prueba.grupo7.example", "hola-dns"),
+        new("MX", "Servidor de correo", "Indica adónde enviar el correo de un dominio. El servidor con el número de prioridad más bajo se intenta primero.", "grupo7.example", "correo.grupo7.example", Priority: 10),
+        new("NS", "Servidor de nombres", "Indica qué servidor tiene autoridad sobre una zona. Usá este tipo para delegar un subdominio a otro proveedor.", "grupo7.example", "ns1.proveedor.example")
+    ];
 }
 <section class="explorer" id="guia" aria-labelledby="explorer-title">
     <h2 id="explorer-title">Explorá los registros DNS</h2>
@@ -23,17 +23,7 @@
                 <h3>@item.Title</h3>
                 <p>@item.Description</p>
             </div>
-            <div class="terminal">
-                <div class="terminal-bar">
-                    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
-                    Ejemplo de consulta
-                </div>
-                <div class="terminal-body">
-                    <code><b aria-hidden="true">$ </b>dig <span>@item.Name</span> <strong>@item.Type</strong> +short</code>
-                    <code class="answer">@item.Answer</code>
-                </div>
-                <small><i class="bi bi-info-circle" aria-hidden="true"></i> Respuesta simulada con un nombre de ejemplo.</small>
-            </div>
+            <partial name="_QueryCarousel" model="item" />
         </div>
     }
 </section>

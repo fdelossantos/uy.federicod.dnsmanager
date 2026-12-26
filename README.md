@@ -1,4 +1,4 @@
-# DNS Manager 2.0
+# DNS Manager 2.1
 
 DNS Manager es una aplicacion educativa para que estudiantes de la Universidad ORT Uruguay practiquen la publicacion y administracion de DNS sin tener que comprar un dominio. Cada usuario autenticado puede buscar y registrar un subdominio dentro de una de las zonas habilitadas por la institucion.
 
@@ -6,7 +6,7 @@ Produccion: `https://dnsmanager.federicod.com`
 
 ## Para usarlo en clase
 
-- [Guía DNS](https://dnsmanager.federicod.com/#guia) permite comparar A, CNAME, TXT, MX y NS con ejemplos simulados. Funciona sin cuenta y sin consultas a Cloudflare.
+- La [guía DNS](https://dnsmanager.federicod.com/#guia) permite comparar A, CNAME, TXT, MX y NS. Para cada registro, el carrusel muestra una consulta en Windows CMD, PowerShell y Linux. Las respuestas son simuladas y se pueden leer sin cuenta ni acceso a Cloudflare.
 - [Autoevaluación](https://dnsmanager.federicod.com/#ejercicios) plantea cinco situaciones con devolución inmediata. No registra calificaciones.
 - [Buscar subdominio](https://dnsmanager.federicod.com/Search) requiere la cuenta institucional. Los cambios que se confirmen se publican en DNS real.
 - [Mis subdominios](https://dnsmanager.federicod.com/Domain/My) reúne los nombres de la cuenta y permite copiar una consulta `nslookup` por registro.
@@ -72,8 +72,10 @@ Validar la interfaz y generar una entrega reproducible desde la raíz del reposi
 ```powershell
 dotnet restore uy.federicod.dnsmanager.tests -p:NuGetAuditMode=all
 dotnet test uy.federicod.dnsmanager.tests -c Release --no-restore
-dotnet publish uy.federicod.dnsmanager/uy.federicod.dnsmanager.UI.csproj -c Release -r linux-x64 --self-contained false -o artifacts/release-2.0
+dotnet publish uy.federicod.dnsmanager/uy.federicod.dnsmanager.UI.csproj -c Release -r linux-x64 --self-contained false -o artifacts/release-2.1
 ```
+
+Para comprobar solo los comandos, el orden de las consolas y las respuestas de la guía, ejecutá `dotnet test uy.federicod.dnsmanager.tests -c Release --filter FullyQualifiedName~QueryExamples`. En el navegador, abrí `/#guia`, seleccioná PowerShell y cambiá de A a MX. Comprobá que se mantenga PowerShell, aparezca la prioridad y puedas avanzar a Linux y volver a CMD.
 
 Para desarrollo local, usá `dotnet run --project uy.federicod.dnsmanager/uy.federicod.dnsmanager.UI.csproj` y abrí la dirección HTTPS que anuncia Kestrel. La portada y los ejercicios no necesitan base ni token. La gestión requiere configuración externa y acceso a los servicios. Las pruebas web usan un servidor en memoria y metadatos OIDC simulados. No escriben registros DNS.
 

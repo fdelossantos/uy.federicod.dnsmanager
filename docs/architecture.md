@@ -103,3 +103,9 @@ Se conserva MVC en .NET 8 y el esquema de datos existente. La interfaz usa espa�
 La vista de administración muestra la prioridad MX recibida de Cloudflare. Solo se construye una consulta `nslookup` para tipos admitidos y nombres completos validados. Los valores TXT y destinos no forman parte del comando. La aplicación copia el texto cuando el estudiante lo pide y nunca ejecuta comandos en su equipo.
 
 Se actualizaron `Microsoft.Identity.Web` y `Microsoft.Identity.Web.UI` a 3.16.0, línea corregida según el [aviso de Microsoft Identity Web](https://github.com/advisories/GHSA-699m-v2jh-245p), junto con las dependencias PKCS y XML de .NET 8. No se usa el cliente de API delegada y se quitó su referencia. El desafío de Entra sigue usando `id_token` y el mismo callback. El cambio de versión mayor del runtime sigue siendo independiente de esta entrega.
+
+## Consultas de ejemplo en la versión 2.1
+
+`_RecordExplorer` define un `DnsQueryExample` por tipo de registro. A partir del mismo nombre, valor y prioridad, el modelo genera las respuestas abreviadas de `nslookup`, `Resolve-DnsName` y `dig`. La vista parcial `_QueryCarousel` presenta los comandos y las respuestas como texto seleccionable. La portada sigue sin ejecutar consultas ni depender de los datos del usuario.
+
+El orden inicial es Windows CMD, PowerShell y Linux. Sin JavaScript las tres versiones se leen en ese orden. Con JavaScript, `initQueryCarousels` en `lab.js` conserva la consola elegida al cambiar de registro durante la visita. El avance es manual para dar tiempo a comparar los valores. Los botones, el teclado y el gesto horizontal cambian la selección. La posición se anuncia con `role="status"`, las diapositivas inactivas quedan fuera de la navegación con `inert` y la animación respeta la preferencia de movimiento reducido.

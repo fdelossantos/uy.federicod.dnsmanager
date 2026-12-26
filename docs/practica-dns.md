@@ -8,6 +8,20 @@ Compartí la [guía interactiva](https://dnsmanager.federicod.com/#guia) y la [a
 
 Si vas a hacer la práctica pública, definí un destino autorizado para el curso. Podés reutilizar una IPv4 o un nombre DNS de infraestructura docente existente. El mismo destino puede servir para varios grupos si la consigna es observar la resolución. La publicación de DNS por sí sola no configura un sitio web, un certificado ni una casilla de correo.
 
+## Compará la misma consulta en tres consolas
+
+En la [guía interactiva](https://dnsmanager.federicod.com/#guia), elegí **A**. El carrusel abre en **Windows CMD**. Pulsá el nombre de otra consola, usá las flechas o deslizá el ejemplo en el celular. Al cambiar de tipo de registro se conserva la consola elegida.
+
+| Consola | Comando de ejemplo | Dónde buscar la respuesta |
+| --- | --- | --- |
+| Windows CMD | `nslookup -type=A web.grupo7.example` | En `Address`, junto al nombre consultado. |
+| PowerShell en Windows | `Resolve-DnsName -Name web.grupo7.example -Type A \| Format-List Name,IPAddress` | En el campo `IPAddress`. |
+| Linux | `dig web.grupo7.example A +short` | En la línea con la dirección IPv4. |
+
+Pedí al grupo que ubique `192.0.2.10` en las tres respuestas. Después, elegí **MX** y compará cómo se muestra la prioridad `10`. ¿Cómo distinguirías la prioridad del nombre del servidor de correo en cada consola?
+
+Los ejemplos muestran solo la parte relevante de la respuesta. Para probar un comando en tu equipo, reemplazá el nombre bajo `.example` por el nombre completo de un registro que hayas publicado en la práctica. Los comandos de referencia están documentados en las guías de [nslookup](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/nslookup), [Resolve-DnsName](https://learn.microsoft.com/en-us/powershell/module/dnsclient/resolve-dnsname?view=windowsserver2025-ps) y [dig](https://bind9.readthedocs.io/en/latest/manpages.html).
+
 ## Práctica guiada
 
 1. Iniciá sesión con la cuenta institucional. En [Buscar](https://dnsmanager.federicod.com/Search), escribí una etiqueta de grupo sin nombres propios ni números de estudiante. Elegí una zona disponible.

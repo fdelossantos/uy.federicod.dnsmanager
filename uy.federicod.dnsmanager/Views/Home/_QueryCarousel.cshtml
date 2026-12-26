@@ -1,0 +1,44 @@
+@model DnsQueryExample
+<div class="terminal" role="group" aria-label="Ejemplo de consulta @Model.Type">
+    <div class="terminal-bar" hidden>
+        <button type="button" data-step="-1" aria-label="Consola anterior">
+            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+        </button>
+        <button type="button" data-console="cmd" aria-controls="cmd-@Model.Type">
+            <i class="bi bi-windows" aria-hidden="true"></i>Windows CMD
+        </button>
+        <button type="button" data-console="powershell" aria-controls="powershell-@Model.Type">
+            <svg viewBox="0 0 24 20" fill="none" aria-hidden="true">
+                <path d="M5 2h18l-4 16H1z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"/>
+                <path d="m9 6 4 4-6 4m6 0h3" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/>
+            </svg>PowerShell
+        </button>
+        <button type="button" data-console="linux" aria-controls="linux-@Model.Type">
+            <i class="bi bi-terminal" aria-hidden="true"></i>Linux
+        </button>
+        <button type="button" data-step="1" aria-label="Consola siguiente">
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </button>
+    </div>
+    <div class="terminal-track">
+        <div id="cmd-@Model.Type" class="terminal-body" role="group" aria-label="Windows CMD">
+            <h4>Windows CMD</h4>
+            <code><b aria-hidden="true">C:\&gt; </b>nslookup -type=<strong>@Model.Type</strong> <span>@Model.Name</span></code>
+            <code class="answer">@Model.CmdAnswer</code>
+        </div>
+        <div id="powershell-@Model.Type" class="terminal-body" role="group" aria-label="PowerShell">
+            <h4>PowerShell</h4>
+            <code><b aria-hidden="true">PS C:\&gt; </b>Resolve-DnsName -Name <span>@Model.Name</span> -Type <strong>@Model.Type</strong> |<br />  Format-List @Model.PowerShellFields</code>
+            <code class="answer">@Model.PowerShellAnswer</code>
+        </div>
+        <div id="linux-@Model.Type" class="terminal-body" role="group" aria-label="Linux">
+            <h4>Linux</h4>
+            <code><b aria-hidden="true">$ </b>dig <span>@Model.Name</span> <strong>@Model.Type</strong> +short</code>
+            <code class="answer">@Model.DigAnswer</code>
+        </div>
+    </div>
+    <div class="terminal-footer">
+        <small><i class="bi bi-info-circle" aria-hidden="true"></i>Respuesta simulada con un nombre de ejemplo.</small>
+        <span class="console-position" role="status" aria-atomic="true"></span>
+    </div>
+</div>

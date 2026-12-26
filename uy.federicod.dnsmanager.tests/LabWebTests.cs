@@ -54,6 +54,36 @@ public sealed class LabWebTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     [Theory]
+    [InlineData("A", "web.grupo7.example", "Address: 192.0.2.10", "IPAddress : 192.0.2.10", "192.0.2.10")]
+    [InlineData("CNAME", "www.grupo7.example", "canonical name = web.grupo7.example", "NameHost : web.grupo7.example", "web.grupo7.example.")]
+    [InlineData("TXT", "prueba.grupo7.example", "\"hola-dns\"", "Strings : {hola-dns}", "\"hola-dns\"")]
+    [InlineData("MX", "grupo7.example", "MX preference = 10, mail exchanger = correo.grupo7.example", "Preference   : 10", "10 correo.grupo7.example.")]
+    [InlineData("NS", "grupo7.example", "nameserver = ns1.proveedor.example", "NameHost : ns1.proveedor.example", "ns1.proveedor.example.")]
+    public async Task QueryExamplesShowTheSameRecordInThreeConsoles(
+        string type, string name, string cmdAnswer, string powerShellAnswer, string digAnswer)
+    {
+        using var client = Client();
+        string html = WebUtility.HtmlDecode(await client.GetStringAsync("/"));
+        int cmd = html.IndexOf($"id=\"cmd-{type}\"", StringComparison.Ordinal);
+        int ps = html.IndexOf($"id=\"powershell-{type}\"", StringComparison.Ordinal);
+        int linux = html.IndexOf($"id=\"linux-{type}\"", StringComparison.Ordinal);
+        Assert.True(cmd >= 0 && cmd < ps && ps < linux);
+
+        string PlainText(int start, int end) =>
+            System.Text.RegularExpressions.Regex.Replace(html[start..end], "<[^>]+>", "");
+
+        string first = PlainText(cmd, ps);
+        string second = PlainText(ps, linux);
+        string third = PlainText(linux, html.IndexOf("terminal-footer", linux, StringComparison.Ordinal));
+        Assert.Contains($@"C:\> nslookup -type={type} {name}", first);
+        Assert.Contains(cmdAnswer, first);
+        Assert.Contains($@"PS C:\> Resolve-DnsName -Name {name} -Type {type}", second);
+        Assert.Contains(powerShellAnswer, second);
+        Assert.Contains($"$ dig {name} {type} +short", third);
+        Assert.Contains(digAnswer, third);
+    }
+
+    [Theory]
     [InlineData("/Search")]
     [InlineData("/Domain/My")]
     [InlineData("/Domain/Manage/grupo7?zonename=tda.lat")]

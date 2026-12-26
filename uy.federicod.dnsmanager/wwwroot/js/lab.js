@@ -32,6 +32,65 @@ function initExplorer(explorer) {
     });
     selectTab(tabs[0]);
     list.hidden = false;
+    initQueryCarousels(explorer);
+}
+
+function initQueryCarousels(explorer) {
+    const consoles = Array.from(explorer.querySelectorAll(".terminal"), terminal => ({
+        terminal,
+        bar: terminal.querySelector(".terminal-bar"),
+        buttons: Array.from(terminal.querySelectorAll("[data-console]")),
+        track: terminal.querySelector(".terminal-track"),
+        status: terminal.querySelector(".console-position")
+    }));
+    if (!consoles.length) return;
+
+    // A student comparing records should stay in the same console.
+    const count = consoles[0].buttons.length;
+    let current = 0;
+    function selectConsole(index) {
+        current = (index + count) % count;
+        for (const { buttons, track, status } of consoles) {
+            buttons.forEach((button, position) => {
+                button.setAttribute("aria-pressed", String(position === current));
+                track.children[position].inert = position !== current;
+            });
+            track.style.transform = "translateX(" + (-100 * current) + "%)";
+            status.textContent = (current + 1) + " de " + count;
+            status.setAttribute("aria-label", buttons[current].textContent.trim() + ", " + status.textContent);
+        }
+    }
+
+    for (const { terminal, bar, buttons, track } of consoles) {
+        terminal.setAttribute("aria-roledescription", "carrusel");
+        bar.hidden = false;
+        buttons.forEach((button, index) => button.addEventListener("click", () => selectConsole(index)));
+        for (const arrow of bar.querySelectorAll("[data-step]")) {
+            arrow.addEventListener("click", () => selectConsole(current + Number(arrow.dataset.step)));
+        }
+        bar.addEventListener("keydown", event => {
+            const targets = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: count - 1 };
+            if (!Object.hasOwn(targets, event.key)) return;
+            event.preventDefault();
+            selectConsole(targets[event.key]);
+            buttons[current].focus();
+        });
+
+        let start = null;
+        track.addEventListener("pointerdown", event => {
+            if (event.isPrimary && event.pointerType === "touch") start = event;
+        });
+        track.addEventListener("pointercancel", () => { start = null; });
+        track.addEventListener("pointerup", event => {
+            if (start?.pointerId !== event.pointerId) return;
+            const dx = event.clientX - start.clientX;
+            const dy = event.clientY - start.clientY;
+            start = null;
+            if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5)
+                selectConsole(current + (dx < 0 ? 1 : -1));
+        });
+    }
+    selectConsole(0);
 }
 
 document.querySelectorAll(".explorer").forEach(initExplorer);
