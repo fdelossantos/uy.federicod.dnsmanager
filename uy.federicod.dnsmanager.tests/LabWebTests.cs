@@ -49,6 +49,8 @@ public sealed class LabWebTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.Contains("Respuesta simulada", html);
         Assert.Contains("id=\"ejercicios\"", html);
         Assert.Equal(5, html.Split("data-answer=\"").Length - 1);
+        Assert.Equal(5, html.Split("</i>Mac/Linux").Length - 1);
+        Assert.Equal(5, html.Split("aria-label=\"Mac/Linux\"").Length - 1);
         foreach (var type in new[] { "A", "CNAME", "MX", "TXT", "NS" })
             Assert.Contains($"id=\"example-{type}\"", html);
     }

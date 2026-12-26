@@ -109,3 +109,11 @@ Se actualizaron `Microsoft.Identity.Web` y `Microsoft.Identity.Web.UI` a 3.16.0,
 `_RecordExplorer` define un `DnsQueryExample` por tipo de registro. A partir del mismo nombre, valor y prioridad, el modelo genera las respuestas abreviadas de `nslookup`, `Resolve-DnsName` y `dig`. La vista parcial `_QueryCarousel` presenta los comandos y las respuestas como texto seleccionable. La portada sigue sin ejecutar consultas ni depender de los datos del usuario.
 
 El orden inicial es Windows CMD, PowerShell y Linux. Sin JavaScript las tres versiones se leen en ese orden. Con JavaScript, `initQueryCarousels` en `lab.js` conserva la consola elegida al cambiar de registro durante la visita. El avance es manual para dar tiempo a comparar los valores. Los botones, el teclado y el gesto horizontal cambian la selección. La posición se anuncia con `role="status"`, las diapositivas inactivas quedan fuera de la navegación con `inert` y la animación respeta la preferencia de movimiento reducido.
+
+## Selección de consola en la versión 2.2
+
+La guía agrupa Mac y Linux porque ambos usan `dig +short`. Las vistas de gestión ofrecen cuatro opciones separadas para que cada estudiante elija su sistema. `My` usa el tipo del registro base de la cuenta, `Manage` usa el tipo y nombre de cada registro y `_Nameservers` consulta una vez el conjunto NS del subdominio. Se reutilizan los datos de las vistas sin añadir lecturas a Cloudflare ni cambios de esquema.
+
+`DomainManagementViewModel.LookupCommands` valida el tipo y normaliza el nombre completo antes de crear `DnsLookupCommands`. Los comandos usan el nombre absoluto con un punto final. Solo se interpolan ese nombre y el tipo admitido. La prioridad, el contenido y los destinos quedan fuera del texto copiado.
+
+La vista parcial `_QueryCopy` ofrece los tres comandos como texto desplegable. `initQueryCopy` los lee y habilita un selector independiente por fila con Windows CMD como opción inicial. El filtro y el ordenamiento solo usan las columnas de datos. Las selecciones permanecen en las filas al paginar, ordenar o filtrar. La aplicación escribe en el portapapeles al pulsar **Copiar** y ofrece copia manual si el navegador deniega el acceso.

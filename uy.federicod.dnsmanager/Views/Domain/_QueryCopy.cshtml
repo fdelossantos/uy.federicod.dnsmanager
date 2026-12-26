@@ -1,0 +1,22 @@
+@model DnsLookupCommands
+<div class="query-copy" data-query-copy>
+    <div class="query-controls" hidden>
+        <select aria-label="Consola para la consulta @Model.Type de @Model.Name">
+            <option value="cmd">Windows CMD</option>
+            <option value="powershell">PowerShell</option>
+            <option value="mac">Mac</option>
+            <option value="linux">Linux</option>
+        </select>
+        <button type="button" aria-label="Copiar consulta @Model.Type de @Model.Name">
+            <i class="bi bi-clipboard" aria-hidden="true"></i>Copiar
+        </button>
+    </div>
+    <details>
+        <summary>Ver consultas</summary>
+        <dl>
+            <dt>Windows CMD</dt><dd><code data-command="cmd">@Model.Cmd</code></dd>
+            <dt>PowerShell</dt><dd><code data-command="powershell">@Model.PowerShell</code></dd>
+            <dt>Mac/Linux</dt><dd><code data-command="dig">@Model.Dig</code></dd>
+        </dl>
+    </details>
+</div>

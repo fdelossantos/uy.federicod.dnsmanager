@@ -16,18 +16,26 @@ En la [guía interactiva](https://dnsmanager.federicod.com/#guia), elegí **A**.
 | --- | --- | --- |
 | Windows CMD | `nslookup -type=A web.grupo7.example` | En `Address`, junto al nombre consultado. |
 | PowerShell en Windows | `Resolve-DnsName -Name web.grupo7.example -Type A \| Format-List Name,IPAddress` | En el campo `IPAddress`. |
-| Linux | `dig web.grupo7.example A +short` | En la línea con la dirección IPv4. |
+| Mac/Linux | `dig web.grupo7.example A +short` | En la línea con la dirección IPv4. |
 
 Pedí al grupo que ubique `192.0.2.10` en las tres respuestas. Después, elegí **MX** y compará cómo se muestra la prioridad `10`. ¿Cómo distinguirías la prioridad del nombre del servidor de correo en cada consola?
 
 Los ejemplos muestran solo la parte relevante de la respuesta. Para probar un comando en tu equipo, reemplazá el nombre bajo `.example` por el nombre completo de un registro que hayas publicado en la práctica. Los comandos de referencia están documentados en las guías de [nslookup](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/nslookup), [Resolve-DnsName](https://learn.microsoft.com/en-us/powershell/module/dnsclient/resolve-dnsname?view=windowsserver2025-ps) y [dig](https://bind9.readthedocs.io/en/latest/manpages.html).
+
+## Cómo copiar una consulta de tu subdominio
+
+Desde [Mis subdominios](https://dnsmanager.federicod.com/Domain/My) podés consultar el registro base. En **Administrar** encontrás una consulta por registro alojado. Si delegaste el subdominio, una sola consulta NS pide el conjunto de servidores.
+
+En la columna **Consulta DNS** elegí **Windows CMD**, **PowerShell**, **Mac** o **Linux** y pulsá **Copiar**. Pegá el comando en la consola que elegiste. Conservá el punto final del nombre para que se consulte el nombre completo. Sin JavaScript, abrí **Ver consultas** y copiá el texto manualmente.
+
+Mac y Linux comparten la pestaña de la guía porque usan el mismo comando [`dig` en Terminal](https://support.apple.com/en-om/guide/deployment/depe6ded0780/web). La guía de PowerShell usa `Format-List` para destacar algunos campos. Al copiar una consulta real se conserva la salida completa de `Resolve-DnsName`.
 
 ## Práctica guiada
 
 1. Iniciá sesión con la cuenta institucional. En [Buscar](https://dnsmanager.federicod.com/Search), escribí una etiqueta de grupo sin nombres propios ni números de estudiante. Elegí una zona disponible.
 2. Elegí **Administrar en DNS Manager**. Si el docente dio una IPv4, elegí **A**. Si dio un nombre completo, elegí **CNAME**. Confirmá el destino antes de registrar. El registro base queda protegido.
 3. Entrá en **Mis subdominios → Administrar**. Agregá un TXT de nombre `prueba` y contenido `hola-dns`. El valor queda público. Nunca ingreses claves, contraseñas ni datos personales.
-4. En la fila de ese TXT, elegí **Copiar consulta** y pegala en una terminal que tenga `nslookup`. Identificá el servidor que respondió, el nombre consultado y el valor devuelto. Compará con otro equipo si está permitido en la red del curso.
+4. En la fila de ese TXT, elegí tu consola y pulsá **Copiar**. Ejecutá la consulta en tu equipo. Identificá el nombre consultado en el comando y buscá `hola-dns` en la respuesta. Compará con otro equipo si está permitido en la red del curso.
 5. Eliminá el TXT y repetí la consulta. Una caché puede seguir mostrando la respuesta anterior durante un tiempo. El resultado esperado después de renovarse la caché es que ya no aparezca ese TXT.
 6. Si terminó la práctica, eliminá tu subdominio desde el laboratorio. La operación elimina también sus registros descendientes. Comprobá que haya desaparecido de tu lista.
 

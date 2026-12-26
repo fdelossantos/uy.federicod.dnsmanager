@@ -214,7 +214,8 @@ function initTable(container) {
     const next = pager.querySelector("[data-next]");
     const sortable = table.querySelectorAll("th[data-sort]");
     const collator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
-    const text = row => Array.from(row.cells).slice(0, -1).map(cell => cell.textContent.trim()).join(" ").toLowerCase();
+    // Index record data only, without console names, commands or action labels.
+    const text = row => Array.from(sortable, header => row.cells[header.cellIndex].textContent.trim()).join(" ").toLowerCase();
     const index = new Map(rows.map(row => [row, text(row)]));
     let page = 0;
     function showRows() {
@@ -258,21 +259,41 @@ function initTable(container) {
 document.querySelectorAll("[data-list]").forEach(initTable);
 
 let toastTimer;
-for (const button of document.querySelectorAll("[data-copy]")) {
-    button.hidden = false;
+function initQueryCopy(container) {
+    const controls = container.querySelector(".query-controls");
+    const select = controls.querySelector("select");
+    const button = controls.querySelector("button");
+    const commands = Object.fromEntries(Array.from(container.querySelectorAll("code[data-command]"),
+        code => [code.dataset.command, code.textContent]));
+    const label = button.getAttribute("aria-label");
+    function selection() {
+        const key = select.value === "mac" || select.value === "linux" ? "dig" : select.value;
+        return { command: commands[key], consoleName: select.selectedOptions[0].textContent };
+    }
+    function updatePreview() {
+        const { command, consoleName } = selection();
+        button.title = command;
+        button.setAttribute("aria-label", label + " para " + consoleName);
+    }
+    select.addEventListener("change", updatePreview);
+    updatePreview();
     button.addEventListener("click", async () => {
-        const command = button.dataset.copy;
+        const { command, consoleName } = selection();
         try {
             await navigator.clipboard.writeText(command);
-            const toast = document.querySelector(".toast");
-            toast.textContent = "Consulta copiada. Pegala en tu terminal.";
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toast.textContent = "", 3200);
         } catch {
-            window.prompt("Copiá la consulta para usarla en tu terminal.", command);
+            window.prompt("Copiá la consulta para " + consoleName + ".", command);
+            return;
         }
+        const toast = document.querySelector(".toast");
+        toast.textContent = "Consulta copiada para " + consoleName + ".";
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.textContent = "", 3200);
     });
+    container.querySelector("details").hidden = true;
+    controls.hidden = false;
 }
+document.querySelectorAll("[data-query-copy]").forEach(initQueryCopy);
 
 for (const form of document.querySelectorAll("form[data-busy]")) {
     form.addEventListener("submit", event => {

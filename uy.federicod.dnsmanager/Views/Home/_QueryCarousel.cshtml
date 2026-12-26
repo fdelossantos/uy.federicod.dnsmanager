@@ -14,7 +14,7 @@
             </svg>PowerShell
         </button>
         <button type="button" data-console="linux" aria-controls="linux-@Model.Type">
-            <i class="bi bi-terminal" aria-hidden="true"></i>Linux
+            <i class="bi bi-terminal" aria-hidden="true"></i>Mac/Linux
         </button>
         <button type="button" data-step="1" aria-label="Consola siguiente">
             <i class="bi bi-chevron-right" aria-hidden="true"></i>
@@ -31,8 +31,8 @@
             <code><b aria-hidden="true">PS C:\&gt; </b>Resolve-DnsName -Name <span>@Model.Name</span> -Type <strong>@Model.Type</strong> |<br />  Format-List @Model.PowerShellFields</code>
             <code class="answer">@Model.PowerShellAnswer</code>
         </div>
-        <div id="linux-@Model.Type" class="terminal-body" role="group" aria-label="Linux">
-            <h4>Linux</h4>
+        <div id="linux-@Model.Type" class="terminal-body" role="group" aria-label="Mac/Linux">
+            <h4>Mac/Linux</h4>
             <code><b aria-hidden="true">$ </b>dig <span>@Model.Name</span> <strong>@Model.Type</strong> +short</code>
             <code class="answer">@Model.DigAnswer</code>
         </div>

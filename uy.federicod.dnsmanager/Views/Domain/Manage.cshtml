@@ -39,13 +39,13 @@
                             <th scope="col" data-sort>Tipo</th>
                             <th scope="col" data-sort>Nombre</th>
                             <th scope="col" data-sort>Contenido</th>
+                            <th scope="col" class="query-column">Consulta DNS</th>
                             <th scope="col" class="align-end">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var record in Model.Records)
                         {
-                            var command = DomainManagementViewModel.LookupCommand(record.Type, record.Name);
                             <tr>
                                 <td data-label="Tipo">
                                     <span class="tag">@record.Type</span>
@@ -62,15 +62,14 @@
                                         <small>Prioridad @record.Priority</small>
                                     }
                                 </td>
+                                <td data-label="Consulta DNS" class="query-cell">
+                                    @if (DomainManagementViewModel.LookupCommands(record.Type, record.Name) is { } commands)
+                                    {
+                                        <partial name="_QueryCopy" model="commands" />
+                                    }
+                                </td>
                                 <td>
                                     <div class="row-actions">
-                                        @if (command != null)
-                                        {
-                                            <button type="button" class="query" data-copy="@command" title="@command" aria-label="Copiar consulta @record.Type para @record.Name" hidden>
-                                                <i class="bi bi-terminal" aria-hidden="true"></i> Copiar consulta
-                                            </button>
-                                            <noscript><code>@command</code></noscript>
-                                        }
                                         @if (record.Deletable)
                                         {
                                             <form asp-action="DeleteHostedRecord" method="post" data-confirm="¿Eliminar el registro @record.Type de @record.Name?" data-busy>
@@ -91,7 +90,7 @@
             </div>
             <partial name="_ListFooter" />
         </div>
-        <p class="hint">Para verificar un registro, copiá la consulta y ejecutala en tu terminal. La respuesta de <code>nslookup</code> puede tardar en cambiar por la caché DNS.</p>
+        <p class="hint">Elegí tu consola, copiá la consulta y ejecutala en tu terminal. La caché DNS puede hacer que veas la respuesta anterior durante un tiempo.</p>
     }
     else
     {

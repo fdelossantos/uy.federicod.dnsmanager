@@ -44,8 +44,23 @@ public class LabViewModelTests
     [InlineData("NS")]
     public void LookupUsesAnAbsoluteNameAndOnlyTheQuestion(string type)
     {
-        string? command = DomainManagementViewModel.LookupCommand(type, "_Check.Grupo7.Example.");
-        Assert.Equal($"nslookup -type={type} _check.grupo7.example.", command);
+        var commands = DomainManagementViewModel.LookupCommands(type, "_Check.Grupo7.Example.");
+        Assert.NotNull(commands);
+        Assert.Equal(type, commands.Type);
+        Assert.Equal("_check.grupo7.example", commands.Name);
+        Assert.Equal($"nslookup -type={type} _check.grupo7.example.", commands.Cmd);
+        Assert.Equal($"Resolve-DnsName -Name _check.grupo7.example. -Type {type}", commands.PowerShell);
+        Assert.Equal($"dig _check.grupo7.example. {type} +short", commands.Dig);
+    }
+
+    [Fact]
+    public void LookupAddsATrailingDotWhenMissing()
+    {
+        var commands = DomainManagementViewModel.LookupCommands("NS", "grupo-7.example");
+        Assert.NotNull(commands);
+        Assert.Equal("nslookup -type=NS grupo-7.example.", commands.Cmd);
+        Assert.Equal("Resolve-DnsName -Name grupo-7.example. -Type NS", commands.PowerShell);
+        Assert.Equal("dig grupo-7.example. NS +short", commands.Dig);
     }
 
     [Theory]
@@ -56,8 +71,14 @@ public class LabViewModelTests
     [InlineData("CNAME", "https://grupo.example")]
     [InlineData("NS", "-grupo.example")]
     [InlineData("TXT +trace", "grupo.example")]
+    [InlineData("AAAA", "grupo.example")]
+    [InlineData("A", "192.0.2.10")]
+    [InlineData("TXT", "grupo.example&otra")]
+    [InlineData("CNAME", "grupo.example;otra")]
+    [InlineData("MX", "grupo.example|otra")]
+    [InlineData("NS", "grupo.example$(otra)")]
     public void LookupRejectsInvalidQuestions(string type, string name)
     {
-        Assert.Null(DomainManagementViewModel.LookupCommand(type, name));
+        Assert.Null(DomainManagementViewModel.LookupCommands(type, name));
     }
 }

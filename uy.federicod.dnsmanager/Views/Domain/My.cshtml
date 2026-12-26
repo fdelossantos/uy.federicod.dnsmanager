@@ -31,13 +31,14 @@ else
             <span role="status"></span>
         </div>
         <div class="table-frame">
-            <table>
+            <table class="domain-table">
                 <caption class="sr">Subdominios de tu cuenta</caption>
                 <thead>
                     <tr>
                         <th scope="col" data-sort>Subdominio</th>
                         <th scope="col" data-sort>Administración</th>
                         <th scope="col" data-sort>Registro base</th>
+                        <th scope="col" class="query-column">Consulta DNS</th>
                         <th scope="col" class="align-end">Acciones</th>
                     </tr>
                 </thead>
@@ -46,6 +47,7 @@ else
                     {
                         bool hosted = domain.DelegationType == "Hosted";
                         string fqdn = $"{domain.DomainName}.{domain.ZoneName}";
+                        string baseType = hosted ? domain.HostedRecordType ?? "A" : "NS";
                         <tr>
                             <td data-label="Subdominio">
                                 @if (domain.ZoneName != null)
@@ -58,7 +60,13 @@ else
                                 }
                             </td>
                             <td data-label="Administración">@(hosted ? "DNS Manager" : "Delegada")</td>
-                            <td data-label="Registro base"><span class="tag">@(hosted ? domain.HostedRecordType ?? "A" : "NS")</span></td>
+                            <td data-label="Registro base"><span class="tag">@baseType</span></td>
+                            <td data-label="Consulta DNS" class="query-cell">
+                                @if (domain.ZoneName != null && DomainManagementViewModel.LookupCommands(baseType, fqdn) is { } commands)
+                                {
+                                    <partial name="_QueryCopy" model="commands" />
+                                }
+                            </td>
                             <td>
                                 @if (domain.ZoneName != null)
                                 {
@@ -75,5 +83,5 @@ else
         </div>
         <partial name="_ListFooter" />
     </div>
-    <p class="hint">Abrir un nombre en el navegador requiere que haya un sitio web configurado. Para comprobar el DNS, entrá en Administrar.</p>
+    <p class="hint">La consulta corresponde al registro base. Entrá en <strong>Administrar</strong> para consultar los demás registros. Abrir el nombre en el navegador requiere un sitio web configurado.</p>
 }

@@ -13,12 +13,12 @@ public sealed class DomainManagementViewModel
     public string? AttemptedPriority { get; init; }
 
     // A command copied into a terminal must contain only one predictable DNS question.
-    public static string? LookupCommand(string type, string name)
+    public static DnsLookupCommands? LookupCommands(string type, string name)
     {
         if (type is not ("A" or "CNAME" or "TXT" or "MX" or "NS") ||
             !HostedRecordRules.TryNormalizeHostname(name, out var hostname))
             return null;
 
-        return $"nslookup -type={type} {hostname}.";
+        return new DnsLookupCommands(type, hostname);
     }
 }

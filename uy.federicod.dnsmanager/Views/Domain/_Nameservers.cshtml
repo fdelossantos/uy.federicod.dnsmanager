@@ -1,7 +1,4 @@
 @model uy.federicod.dnsmanager.logic.Models.DomainModel
-@{
-    string? command = DomainManagementViewModel.LookupCommand("NS", $"{Model.DomainName}.{Model.ZoneName}");
-}
 <div class="servers">
     <h2>Servidores de nombres</h2>
     <p>La delegación indica qué servidores responden por tu subdominio. Administrá los demás registros en el proveedor externo.</p>
@@ -24,10 +21,12 @@
     {
         <p class="notice error">La delegación está sin servidores. Agregá al menos uno para que el subdominio pueda responder.</p>
     }
-    else if (command != null)
+    else if (DomainManagementViewModel.LookupCommands("NS", $"{Model.DomainName}.{Model.ZoneName}") is { } commands)
     {
-        <button class="query" type="button" data-copy="@command" title="@command" hidden><i class="bi bi-terminal" aria-hidden="true"></i> Copiar consulta NS</button>
-        <noscript><code>@command</code></noscript>
+        <div class="server-query">
+            <span>Consulta NS</span>
+            <partial name="_QueryCopy" model="commands" />
+        </div>
     }
     <form asp-action="AddNameserver" method="post" class="surface" data-busy>
         <input type="hidden" value="@Model.ZoneName" name="ZoneName" />
