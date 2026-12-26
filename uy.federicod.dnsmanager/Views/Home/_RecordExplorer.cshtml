@@ -1,0 +1,39 @@
+@{
+    var examples = new[] {
+        new { Type = "A", Title = "Dirección IPv4", Description = "Conecta un nombre con la dirección IPv4 del servidor que aloja tu aplicación.", Name = "web.grupo7.example", Answer = "192.0.2.10" },
+        new { Type = "CNAME", Title = "Alias de un nombre", Description = "Hace que un nombre apunte a otro. Es útil cuando tu plataforma te da un nombre de destino en lugar de una IP.", Name = "www.grupo7.example", Answer = "web.grupo7.example." },
+        new { Type = "TXT", Title = "Registro de texto", Description = "Publica texto que otros servicios pueden leer, por ejemplo para verificar que controlás un nombre.", Name = "prueba.grupo7.example", Answer = "\"hola-dns\"" },
+        new { Type = "MX", Title = "Servidor de correo", Description = "Indica adónde enviar el correo de un dominio. El servidor con el número de prioridad más bajo se intenta primero.", Name = "grupo7.example", Answer = "10 correo.grupo7.example." },
+        new { Type = "NS", Title = "Servidor de nombres", Description = "Indica qué servidor tiene autoridad sobre una zona. Usá este tipo para delegar un subdominio a otro proveedor.", Name = "grupo7.example", Answer = "ns1.proveedor.example." }
+    };
+}
+<section class="explorer" id="guia" aria-labelledby="explorer-title">
+    <h2 id="explorer-title">Explorá los registros DNS</h2>
+    <div class="record-tabs" aria-label="Tipo de registro" role="tablist" hidden>
+        @foreach (var item in examples)
+        {
+            <button type="button" role="tab" id="tab-@item.Type" aria-controls="example-@item.Type"
+                    aria-selected="@(item.Type == "A" ? "true" : "false")" tabindex="@(item.Type == "A" ? 0 : -1)">@item.Type</button>
+        }
+    </div>
+    @foreach (var item in examples)
+    {
+        <div class="example" id="example-@item.Type">
+            <div class="record-copy">
+                <h3>@item.Title</h3>
+                <p>@item.Description</p>
+            </div>
+            <div class="terminal">
+                <div class="terminal-bar">
+                    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+                    Ejemplo de consulta
+                </div>
+                <div class="terminal-body">
+                    <code><b aria-hidden="true">$ </b>dig <span>@item.Name</span> <strong>@item.Type</strong> +short</code>
+                    <code class="answer">@item.Answer</code>
+                </div>
+                <small><i class="bi bi-info-circle" aria-hidden="true"></i> Respuesta simulada con un nombre de ejemplo.</small>
+            </div>
+        </div>
+    }
+</section>

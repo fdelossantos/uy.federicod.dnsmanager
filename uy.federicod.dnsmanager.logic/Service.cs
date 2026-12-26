@@ -38,8 +38,8 @@ namespace uy.federicod.dnsmanager.logic
 
                 while (reader.Read())
                 {
-                    account.AccountId = reader["AccountId"].ToString();
-                    account.DisplayName = reader["DisplayName"].ToString();
+                    account.AccountId = reader.GetString("AccountId");
+                    account.DisplayName = reader.GetString("DisplayName");
                     account.Created = (DateTime)reader["Created"];
                 }
             }
@@ -85,8 +85,8 @@ namespace uy.federicod.dnsmanager.logic
                 using MySqlDataReader reader = await command.ExecuteReaderAsync();
                 while (reader.Read())
                 {
-                    string zoneName = reader["ZoneName"].ToString();
-                    string zoneId = reader["ZoneId"].ToString();
+                    string zoneName = reader.GetString("ZoneName");
+                    string zoneId = reader.GetString("ZoneId");
                     zones.Add(zoneName, zoneId);
                 }
             }
@@ -113,8 +113,8 @@ namespace uy.federicod.dnsmanager.logic
                 using MySqlDataReader reader = await command.ExecuteReaderAsync();
                 while (reader.Read())
                 {
-                    string zoneName = reader["ZoneName"].ToString();
-                    string zoneId = reader["ZoneId"].ToString();
+                    string zoneName = reader.GetString("ZoneName");
+                    string zoneId = reader.GetString("ZoneId");
                     zones.Add(zoneId, zoneName);
                 }
             }
@@ -134,6 +134,8 @@ namespace uy.federicod.dnsmanager.logic
             CancellationToken ct = default;
 
             var zone = await client.Zones.GetDetailsAsync(ZoneId, ct);
+            if (!zone.Success || zone.Result == null)
+                throw new InvalidOperationException("DNS zone could not be verified.");
             searchModel.ZoneName = zone.Result.Name;
             searchModel.ZoneId = ZoneId;
 
@@ -144,88 +146,48 @@ namespace uy.federicod.dnsmanager.logic
             if (totalRecords >= 200)
             {
                 searchModel.Available = false;
-                searchModel.Message = $"This zone has reached its DNS record limit ({totalRecords}/200).";
+                searchModel.Message = $"La zona alcanzó su límite de registros ({totalRecords}/200).";
                 return searchModel;
             }
 
-            // Buscar si está alojado
-            var dnsRecordFilter = new DnsRecordFilter
+            // Do not offer a name when Cloudflare could not verify a record type.
+            foreach (var type in new[] { DnsRecordType.A, DnsRecordType.Cname, DnsRecordType.Ns })
             {
-                Match = CloudFlare.Client.Enumerators.MatchType.All,
-                Name = $"{Subdomain}.{zone.Result.Name}",
-                Type = DnsRecordType.A
-            };
-            var record = await client.Zones.DnsRecords.GetAsync(ZoneId, dnsRecordFilter);
-            if (record.Result.Count > 0)
-            {
-                searchModel.Available = false;
-                searchModel.Message = "This hostname already exists as an A record.";
-                return searchModel;
-            }
+                var filter = new DnsRecordFilter
+                {
+                    Match = CloudFlare.Client.Enumerators.MatchType.All,
+                    Name = $"{Subdomain}.{zone.Result.Name}",
+                    Type = type
+                };
+                var records = await client.Zones.DnsRecords.GetAsync(ZoneId, filter);
+                if (!records.Success || records.Result == null)
+                    throw new InvalidOperationException("DNS availability could not be verified.");
 
-            // Buscar si ya existe como alias Hosted
-            dnsRecordFilter = new DnsRecordFilter
-            {
-                Match = CloudFlare.Client.Enumerators.MatchType.All,
-                Name = $"{Subdomain}.{zone.Result.Name}",
-                Type = DnsRecordType.Cname
-            };
-            record = await client.Zones.DnsRecords.GetAsync(ZoneId, dnsRecordFilter);
-            if (record.Result.Count > 0)
-            {
-                searchModel.Available = false;
-                searchModel.Message = "This hostname already exists as a CNAME record.";
-                return searchModel;
-            }
-
-            // Buscar si está delegado
-            dnsRecordFilter = new DnsRecordFilter
-            {
-                Match = CloudFlare.Client.Enumerators.MatchType.All,
-                Name = $"{Subdomain}.{zone.Result.Name}",
-                Type = DnsRecordType.Ns
-            };
-            record = await client.Zones.DnsRecords.GetAsync(ZoneId, dnsRecordFilter);
-            if (record.Result.Count > 0)
-            {
-                searchModel.Available = false;
-                searchModel.Message = "This hostname already exists as an NS record.";
-                return searchModel;
+                if (records.Result.Count > 0)
+                {
+                    searchModel.Message = type == DnsRecordType.Ns
+                        ? "El nombre ya está delegado mediante registros NS."
+                        : $"Ya existe un registro {type.ToString().ToUpperInvariant()} con este nombre.";
+                    return searchModel;
+                }
             }
 
             searchModel.Available = true;
-            searchModel.Message = $"This hostname is available. Current DNS records: {totalRecords}/200.";
+            searchModel.Message = $"Disponible. La zona tiene {totalRecords} de 200 registros.";
             return searchModel;
         }
 
         private async Task<int> GetTotalRecordsCountAsync(string zoneId)
         {
-            try
-            {
-                using var httpClient = new HttpClient();
+            using var httpClient = new HttpClient();
+            httpClient.DefaultRequestHeaders.Add("Authorization", $"Bearer {apikey}");
+            var url = $"https://api.cloudflare.com/client/v4/zones/{zoneId}/dns_records?per_page=1";
+            using var response = JsonDocument.Parse(await httpClient.GetStringAsync(url));
+            var root = response.RootElement;
+            if (!root.GetProperty("success").GetBoolean())
+                throw new InvalidOperationException("DNS zone capacity could not be verified.");
 
-                httpClient.DefaultRequestHeaders.Add("Authorization", $"Bearer {apikey}");
-
-                // Llamada para obtener solo el conteo (per_page=1 para eficiencia)
-                var url = $"https://api.cloudflare.com/client/v4/zones/{zoneId}/dns_records?per_page=1";
-                var response = await httpClient.GetStringAsync(url);
-
-                // Parse JSON para obtener el conteo total
-                using var jsonDoc = JsonDocument.Parse(response);
-                if (jsonDoc.RootElement.TryGetProperty("result_info", out var resultInfo) &&
-                    resultInfo.TryGetProperty("total_count", out var totalCount))
-                {
-                    return totalCount.GetInt32();
-                }
-
-                // Si no encontramos el conteo, usar fallback conservador
-                return 190;
-            }
-            catch (Exception ex)
-            {
-                // Fallback conservador - asumimos que está cerca del límite para ser seguros
-                return 190;
-            }
+            return root.GetProperty("result_info").GetProperty("total_count").GetInt32();
         }
     }
 }

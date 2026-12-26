@@ -14,7 +14,7 @@ El recurso que se asigna a cada estudiante es un subdominio bajo una zona compar
 
 1. El usuario inicia sesion con su identidad institucional de Entra ID.
 2. Busca una etiqueta de subdominio en las zonas habilitadas.
-3. La aplicacion consulta Cloudflare para determinar si ya existe un registro A o NS con ese nombre y controla el limite operativo de 200 registros por zona.
+3. La aplicacion consulta Cloudflare para determinar si ya existe un registro A, CNAME o NS con ese nombre y controla el limite operativo de 200 registros por zona.
 4. El usuario elige uno de dos modelos:
    - `Hosted`: el usuario elige un registro base A o CNAME y luego puede administrar registros A, CNAME, TXT y MX bajo el subdominio.
    - `Delegated`: se crean registros NS para entregar la resolucion del subdominio a nameservers indicados por el usuario.
@@ -88,3 +88,18 @@ La redireccion HTTP a HTTPS se fuerza tambien en el virtual host publico. Las ru
 ## Actualización de dependencias del 24 de noviembre de 2026
 
 La aplicación conserva el destino `net8.0`. Los paquetes de autenticación usan la última revisión 8.0.34 del framework y resuelven las dos bibliotecas JWT en 7.7.3. Se fija Azure.Identity 1.11.4 para incorporar las correcciones de identidad y resolver MSAL 4.61.3. Las referencias explícitas de caché y ASN.1 evitan restaurar dependencias transitivas de prepublicación con avisos de seguridad. MySqlConnector 2.6.2 conserva la integración con la base existente. La migración de .NET 8, cuyo soporte terminó el 10 de noviembre de 2026, requiere una entrega independiente.
+
+## Versión 2.0 del laboratorio
+
+Se conserva MVC en .NET 8 y el esquema de datos existente. La interfaz usa español de Uruguay y distingue dos recorridos.
+
+- La portada pública muestra una guía de registros y cinco casos de autoevaluación. Razor produce los ejemplos de `_RecordExplorer` y `_Practice`. El navegador cambia de caso y explica las respuestas sin consultar DNS, guardar datos ni mandar eventos a otro servicio. Sin JavaScript se pueden leer todos los ejemplos y desplegar las soluciones.
+- Para publicar cambios se requiere la cuenta institucional. La navegación usa las mismas rutas de búsqueda y dominios. `SearchViewModel` y `DomainRegistrationViewModel` comparten la validación de la etiqueta. Mostrar las zonas como vista previa evita confundir una búsqueda tentativa con una reserva. Se consultan las zonas habilitadas en paralelo y un fallo de una zona no invalida el resto. Si falla la comprobación del cupo, esa zona no se presenta como disponible. Antes de crear la registración se comprueba de nuevo.
+
+`_ViewStart` usa `_LabLayout`. La plantilla histórica `_Layout` queda fuera de la compilación. El navegador solo carga los estilos y el script de la interfaz, Bootstrap Icons y la fuente variable Plus Jakarta Sans con licencia OFL incluida. La ilustración original generada para el laboratorio se entrega en WebP transparente y el símbolo de la marca en SVG. La composición se adapta al ancho disponible, respeta la preferencia de reducción de movimiento y mantiene los nombres y valores completos en pantallas angostas. Los controles de tabla ordenan, filtran y paginan en el navegador después de recuperar todas las páginas correspondientes de Cloudflare.
+
+`Service` y `Domains` tienen alcance por petición. Las lecturas, los cambios de servidores y las eliminaciones comprueban el propietario en la tabla `Domains` con la identidad autenticada. Las operaciones sobre registros requieren el modo correspondiente. Si falla la eliminación de un registro en Cloudflare, se conserva la reserva para poder reintentar. Se mantiene el patrón POST, redirección y GET para cambios y se recuperan los datos del formulario de registro DNS tras un error.
+
+La vista de administración muestra la prioridad MX recibida de Cloudflare. Solo se construye una consulta `nslookup` para tipos admitidos y nombres completos validados. Los valores TXT y destinos no forman parte del comando. La aplicación copia el texto cuando el estudiante lo pide y nunca ejecuta comandos en su equipo.
+
+Se actualizaron `Microsoft.Identity.Web` y `Microsoft.Identity.Web.UI` a 3.16.0, línea corregida según el [aviso de Microsoft Identity Web](https://github.com/advisories/GHSA-699m-v2jh-245p), junto con las dependencias PKCS y XML de .NET 8. No se usa el cliente de API delegada y se quitó su referencia. El desafío de Entra sigue usando `id_token` y el mismo callback. El cambio de versión mayor del runtime sigue siendo independiente de esta entrega.

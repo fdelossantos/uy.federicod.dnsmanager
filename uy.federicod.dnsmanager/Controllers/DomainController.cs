@@ -1,52 +1,55 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using System.Text.RegularExpressions;
 using uy.federicod.dnsmanager.Models;
 using uy.federicod.dnsmanager.logic;
 using uy.federicod.dnsmanager.logic.Models;
 
+namespace uy.federicod.dnsmanager.UI.Controllers;
 
-namespace uy.federicod.dnsmanager.UI.Controllers
+public class DomainController(Service service, Domains domains, ILogger<DomainController> logger) : Controller
 {
-    public class DomainController : Controller
+    private string AccountId => User.Identity?.Name ?? "";
+    private const string Unavailable = "El subdominio no está disponible para tu cuenta.";
+
+    [HttpGet]
+    public async Task<IActionResult> Register(string? id, string? zone)
     {
-        private readonly IConfiguration configuration;
-        private readonly ILogger<DomainController> _logger;
-        private readonly Service service;
+        string name = (id ?? "").Trim().ToLowerInvariant();
+        string suffix = (zone ?? "").ToLowerInvariant();
+        var zones = await service.GetAvailableZonesAsync();
+        if (!Regex.IsMatch(name, SearchViewModel.LabelPattern) || !zones.TryGetValue(suffix, out var zoneId))
+            return RedirectToAction("Index", "Search");
 
-        public DomainController(IConfiguration config, ILogger<DomainController> logger)
+        var result = await service.SearchDomainAsync(name, zoneId);
+        if (!result.Available)
         {
-            configuration = config;
-            _logger = logger;
-            service = new(configuration["Cloudflare:UserName"], configuration["Cloudflare:ApiKey"], configuration.GetConnectionString("default"));
+            TempData["Error"] = result.Message;
+            return RedirectToAction("Index", "Search", new { domain = name });
         }
+        return View(new DomainRegistrationViewModel { DomainName = name, ZoneName = suffix });
+    }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Register(DomainRegistrationViewModel model)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Register(DomainRegistrationViewModel model)
+    {
+        if (string.IsNullOrWhiteSpace(AccountId))
+            return Challenge();
+
+        model.DomainName = (model.DomainName ?? "").Trim().ToLowerInvariant();
+        model.ZoneName = (model.ZoneName ?? "").Trim().ToLowerInvariant();
+        var zones = await service.GetAvailableZonesAsync();
+        if (!zones.TryGetValue(model.ZoneName, out var zoneId))
         {
-            string? accountId = User.Identity?.Name;
-            if (string.IsNullOrWhiteSpace(accountId))
-            {
-                return Challenge();
-            }
+            ModelState.AddModelError(nameof(model.ZoneName), "La zona elegida ya no está disponible.");
+            return View(model);
+        }
+        if (!ModelState.IsValid)
+            return View(model);
 
-            model.DomainName = (model.DomainName ?? string.Empty).Trim().ToLowerInvariant();
-            model.ZoneName = (model.ZoneName ?? string.Empty).Trim().ToLowerInvariant();
-
-            var zones = await service.GetAvailableZonesAsync();
-            var selectedZone = zones.FirstOrDefault(zone =>
-                string.Equals(zone.Key, model.ZoneName, StringComparison.OrdinalIgnoreCase));
-            if (string.IsNullOrWhiteSpace(selectedZone.Key))
-            {
-                ModelState.AddModelError(nameof(model.ZoneName), "The selected zone is not available.");
-            }
-
-            if (!ModelState.IsValid)
-            {
-                return View(model);
-            }
-
-            SearchModel availability = await service.SearchDomainAsync(model.DomainName, selectedZone.Value);
+        try
+        {
+            var availability = await service.SearchDomainAsync(model.DomainName, zoneId);
             if (!availability.Available)
             {
                 ModelState.AddModelError(string.Empty, availability.Message);
@@ -55,264 +58,179 @@ namespace uy.federicod.dnsmanager.UI.Controllers
 
             var account = new AccountModel
             {
-                AccountId = accountId,
-                DisplayName = User.Claims.FirstOrDefault(claim => claim.Type == "name")?.Value ?? accountId
+                AccountId = AccountId,
+                DisplayName = User.FindFirst("name")?.Value ?? AccountId
             };
             var request = new DomainRegistrationRequest
             {
                 DomainName = model.DomainName,
-                ZoneId = selectedZone.Value,
-                ZoneName = selectedZone.Key,
+                ZoneId = zoneId,
+                ZoneName = model.ZoneName,
                 DelegationType = model.DelegationType,
                 HostedRecordType = model.HostedRecordType,
                 HostedTarget = model.HostedTarget,
                 NameServers = model.GetNormalizedNameservers()
             };
-
-            try
+            var result = await domains.CreateAsync(request, account);
+            if (!result.Ok)
             {
-                var domains = new Domains(service);
-                var result = await domains.CreateAsync(request, account);
-                if (!result.Ok)
-                {
-                    ModelState.AddModelError(string.Empty, result.Message);
-                    return View(model);
-                }
-
-                TempData["Success"] = $"{model.DomainName}.{model.ZoneName} has been registered.";
-                return RedirectToAction("My");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(
-                    ex,
-                    "Domain registration failed for {DomainName}.{ZoneName}.",
-                    model.DomainName,
-                    model.ZoneName);
-                ModelState.AddModelError(string.Empty, "The domain could not be registered. Try again.");
+                ModelState.AddModelError(string.Empty, result.Message);
                 return View(model);
             }
+
+            TempData["Success"] = $"Registraste {model.DomainName}.{model.ZoneName}.";
+            return RedirectToAction(nameof(My));
         }
-        
-        public async Task<IActionResult> RegisterAsync(string id, string zone)
+        catch (Exception ex)
         {
-            string domainName = id.ToString().ToLower();
-            var zones = await service.GetAvailableZonesAsync();
-
-            SearchModel model = await service.SearchDomainAsync(domainName, zones[zone].ToLower());
-
-            return View(new DomainRegistrationViewModel
-            {
-                DomainName = model.Domain,
-                ZoneName = model.ZoneName,
-                DelegationType = "Hosted",
-                HostedRecordType = HostedRecordRules.AddressType
-            });
+            logger.LogError("Registration failed: {Error}", ex.GetType().Name);
+            ModelState.AddModelError(string.Empty, "No pudimos confirmar el registro. Revisá tus subdominios antes de volver a intentarlo.");
+            return View(model);
         }
+    }
 
-        public IActionResult My()
+    public async Task<IActionResult> My()
+    {
+        if (string.IsNullOrWhiteSpace(AccountId))
+            return Challenge();
+
+        var zones = await service.GetAvailableZonesByIdAsync();
+        var list = domains.GetDomains(AccountId);
+        foreach (var domain in list)
+            domain.ZoneName = zones.TryGetValue(domain.ZoneId, out var name) ? name : null;
+        return View(list.OrderBy(domain => domain.DomainName).ThenBy(domain => domain.ZoneName).ToList());
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(string? id, string? zonename)
+    {
+        var domain = await FindDomainAsync(id, zonename);
+        return domain == null ? BackToList(Unavailable) : View(domain);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(string? id, string? zonename)
+    {
+        var zones = await service.GetAvailableZonesAsync();
+        if (string.IsNullOrWhiteSpace(id) || !zones.TryGetValue(zonename ?? "", out var zoneId))
+            return BackToList(Unavailable);
+
+        if (!await domains.DeleteUserDomainAsync(id, zoneId, zonename!, AccountId))
+            return BackToList("No pudimos completar la eliminación. Revisá tus subdominios antes de volver a intentarlo.");
+
+        TempData["Success"] = $"Eliminaste {id}.{zonename} y sus registros.";
+        return RedirectToAction(nameof(My));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Manage(string? id, string? zonename)
+    {
+        var domain = await FindDomainAsync(id, zonename);
+        if (domain == null)
+            return BackToList(Unavailable);
+
+        return View(new DomainManagementViewModel
         {
-            Domains domains = new Domains(service);
+            Domain = domain,
+            Records = domain.DelegationType == "Hosted"
+                ? await domains.GetHostedRecordsAsync(domain.DomainName, domain.ZoneId, AccountId)
+                : [],
+            AttemptedType = TempData["HostedRecordType"] as string,
+            AttemptedName = TempData["HostedRecordName"] as string,
+            AttemptedContent = TempData["HostedRecordContent"] as string,
+            AttemptedPriority = TempData["HostedRecordPriority"] as string
+        });
+    }
 
-            List<DomainModel> listOfDomains = [];
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> AddNameserver(NameserverChangeModel input) => ChangeNameserverAsync(input, true);
 
-            listOfDomains = domains.GetDomains(User.Identity.Name);
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> RemoveNameserver(NameserverChangeModel input) => ChangeNameserverAsync(input, false);
 
-            var zones = service.GetAvailableZonesByIdAsync().Result;
-            foreach (DomainModel domain in listOfDomains)
-            {
-                domain.ZoneName = zones[domain.ZoneId];
-            }
+    private async Task<IActionResult> ChangeNameserverAsync(NameserverChangeModel input, bool add)
+    {
+        var zones = await service.GetAvailableZonesAsync();
+        if (!zones.TryGetValue(input.ZoneName ?? "", out var zoneId) || string.IsNullOrWhiteSpace(input.DomainName))
+            return BackToList(Unavailable);
 
-            return View(listOfDomains);
-        }
-
-        public async Task<ActionResult> EditAsync(string id, string zonename)
+        if (!HostedRecordRules.TryNormalizeHostname(input.Nameserver, out var server))
         {
-            Domains domains = new Domains(service);
-            var zones = service.GetAvailableZonesAsync().Result;
-            DomainModel domainModel = await domains.GetUserDomainAsync(id, zones[zonename], User.Identity.Name);
-            domainModel.ZoneName = zonename;
-
-            return View(domainModel);
+            TempData["Error"] = "Ingresá el nombre completo del servidor, por ejemplo ns1.proveedor.example.";
         }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<ActionResult> DeleteAsync(string id, string zonename)
+        else
         {
-            var zones = await service.GetAvailableZonesAsync(); // ZoneName -> ZoneId
-            if (!zones.TryGetValue(zonename, out var zoneId))
-            {
-                TempData["Error"] = "Zone not found.";
-                return RedirectToAction("My");
-            }
-
-            var domains = new Domains(service);
-            var ok = await domains.DeleteUserDomainAsync(id, zoneId, zonename, User?.Identity?.Name);
-
-            TempData[ok ? "Success" : "Error"] = ok ? "The domain has been deleted" : "Delete failed.";
-            return RedirectToAction("My");
+            var (ok, message) = add
+                ? await domains.AddNameserverAsync(input.DomainName, zoneId, server, AccountId)
+                : await domains.RemoveNameserverAsync(input.DomainName, zoneId, server, AccountId);
+            TempData[ok ? "Success" : "Error"] = message;
         }
+        return RedirectToAction(nameof(Manage), new { id = input.DomainName, zonename = input.ZoneName });
+    }
 
-        public async Task<ActionResult> ManageAsync(string id, string zonename)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddHostedRecord(string zoneName, string domainName, string recordType,
+        string recordName, string recordContent, string? recordPriority)
+    {
+        var zones = await service.GetAvailableZonesAsync();
+        if (!zones.TryGetValue(zoneName ?? "", out var zoneId) || string.IsNullOrWhiteSpace(domainName))
+            return BackToList(Unavailable);
+
+        bool created = false;
+        try
         {
-            Domains domains = new Domains(service);
-            var zones = await service.GetAvailableZonesAsync();
-            var zoneId = zones[zonename];
-
-            DomainModel domainModel = await domains.GetUserDomainAsync(id, zoneId, User.Identity.Name);
-            domainModel.ZoneName = zonename;
-
-            //ViewBag.Records = await domains.GetRecordsAsync(id, zones[zonename]);
-            ViewBag.Records = await domains.GetHostedRecordsAsync(id, zoneId, domainModel.AccountId);
-            ViewBag.SuccessMessage = TempData["Success"] as string;
-            ViewBag.ErrorMessage = TempData["Error"] as string;
-            ViewBag.AttemptedRecordType = TempData["HostedRecordType"] as string;
-            ViewBag.AttemptedRecordName = TempData["HostedRecordName"] as string;
-            ViewBag.AttemptedRecordContent = TempData["HostedRecordContent"] as string;
-            ViewBag.AttemptedRecordPriority = TempData["HostedRecordPriority"] as string;
-
-            return View(domainModel);
+            var result = await domains.CreateHostedRecordAsync(zoneId, domainName, recordType,
+                recordName, recordContent, AccountId, recordPriority);
+            created = result.Ok;
+            TempData[created ? "Success" : "Error"] = result.Msg;
         }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddNameserver(NameserverChangeModel input)
+        catch (Exception ex)
         {
-            if (string.IsNullOrWhiteSpace(input?.ZoneName) ||
-                string.IsNullOrWhiteSpace(input?.DomainName) ||
-                string.IsNullOrWhiteSpace(input?.Nameserver))
-            {
-                TempData["Error"] = "Nameserver is required.";
-                return RedirectToAction("Manage", new { id = input?.DomainName, zonename = input?.ZoneName });
-            }
-
-            var zonesByName = await service.GetAvailableZonesAsync(); // ZoneName -> ZoneId
-            if (!zonesByName.TryGetValue(input.ZoneName, out var zoneId))
-            {
-                TempData["Error"] = "Zone not found.";
-                return RedirectToAction("Manage", new { id = input.DomainName, zonename = input.ZoneName });
-            }
-
-            var domains = new Domains(service);
-            var (ok, msg) = await domains.AddNameserverAsync(input.DomainName, zoneId, input.Nameserver, User?.Identity?.Name);
-            TempData[ok ? "Success" : "Error"] = msg;
-
-            return RedirectToAction("Manage", new { id = input.DomainName, zonename = input.ZoneName });
+            logger.LogError("Record creation failed: {Error}", ex.GetType().Name);
+            TempData["Error"] = "No pudimos confirmar la publicación. Revisá la lista antes de volver a intentarlo.";
         }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> RemoveNameserver(NameserverChangeModel input)
+        if (!created)
         {
-            if (string.IsNullOrWhiteSpace(input?.ZoneName) ||
-                string.IsNullOrWhiteSpace(input?.DomainName) ||
-                string.IsNullOrWhiteSpace(input?.Nameserver))
-            {
-                TempData["Error"] = "Nameserver is required.";
-                return RedirectToAction("Manage", new { id = input?.DomainName, zonename = input?.ZoneName });
-            }
-
-            var zonesByName = await service.GetAvailableZonesAsync(); // ZoneName -> ZoneId
-            if (!zonesByName.TryGetValue(input.ZoneName, out var zoneId))
-            {
-                TempData["Error"] = "Zone not found.";
-                return RedirectToAction("Manage", new { id = input.DomainName, zonename = input.ZoneName });
-            }
-
-            var domains = new Domains(service);
-            var (ok, msg) = await domains.RemoveNameserverAsync(input.DomainName, zoneId, input.Nameserver);
-            TempData[ok ? "Success" : "Error"] = msg;
-
-            return RedirectToAction("Manage", new { id = input.DomainName, zonename = input.ZoneName });
+            TempData["HostedRecordType"] = recordType ?? "A";
+            TempData["HostedRecordName"] = recordName ?? "";
+            TempData["HostedRecordContent"] = recordContent ?? "";
+            TempData["HostedRecordPriority"] = recordPriority ?? "10";
         }
+        return RedirectToAction(nameof(Manage), new { id = domainName, zonename = zoneName });
+    }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddHostedRecord(string ZoneName, string DomainName, string RecordType, string RecordName, string RecordContent, string RecordPriority)
-        {
-            PreserveHostedRecordAttempt(RecordType, RecordName, RecordContent, RecordPriority);
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteHostedRecord(string zoneName, string domainName, string recordId)
+    {
+        var zones = await service.GetAvailableZonesAsync();
+        if (!zones.TryGetValue(zoneName ?? "", out var zoneId) || string.IsNullOrWhiteSpace(domainName))
+            return BackToList(Unavailable);
 
-            var zonesByName = await service.GetAvailableZonesAsync();
-            if (!zonesByName.TryGetValue(ZoneName, out var zoneId))
-            {
-                TempData["Error"] = "Zone not found.";
-                return RedirectToAction("Manage", new { id = DomainName, zonename = ZoneName });
-            }
+        var result = await domains.DeleteHostedRecordAsync(zoneId, domainName, recordId, AccountId);
+        TempData[result.Ok ? "Success" : "Error"] = result.Msg;
+        return RedirectToAction(nameof(Manage), new { id = domainName, zonename = zoneName });
+    }
 
-            try
-            {
-                var domains = new Domains(service);
-                var (ok, msg) = await domains.CreateHostedRecordAsync(
-                    zoneId,
-                    DomainName,
-                    RecordType,
-                    RecordName,
-                    RecordContent,
-                    User?.Identity?.Name,
-                    RecordPriority);
-                TempData[ok ? "Success" : "Error"] = msg;
+    private async Task<DomainModel?> FindDomainAsync(string? id, string? zoneName)
+    {
+        var zones = await service.GetAvailableZonesAsync();
+        if (string.IsNullOrWhiteSpace(id) || !zones.TryGetValue(zoneName ?? "", out var zoneId))
+            return null;
 
-                if (ok)
-                {
-                    ClearHostedRecordAttempt();
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(
-                    ex,
-                    "Hosted DNS record creation failed for {RecordName} below {DomainName}.{ZoneName}.",
-                    RecordName,
-                    DomainName,
-                    ZoneName);
-                TempData["Error"] = "The DNS record could not be created. Check the values and try again.";
-            }
+        var domain = await domains.GetUserDomainAsync(id, zoneId, AccountId);
+        if (domain != null)
+            domain.ZoneName = zoneName;
+        return domain;
+    }
 
-            return RedirectToAction("Manage", new { id = DomainName, zonename = ZoneName });
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteHostedRecord(string ZoneName, string DomainName, string RecordId)
-        {
-            var zonesByName = await service.GetAvailableZonesAsync();
-            if (!zonesByName.TryGetValue(ZoneName, out var zoneId))
-            {
-                TempData["Error"] = "Zone not found.";
-                return RedirectToAction("Manage", new { id = DomainName, zonename = ZoneName });
-            }
-
-            var domains = new Domains(service);
-            var (ok, msg) = await domains.DeleteHostedRecordAsync(
-                zoneId,
-                DomainName,
-                RecordId,
-                User?.Identity?.Name ?? string.Empty);
-            TempData[ok ? "Success" : "Error"] = msg;
-
-            return RedirectToAction("Manage", new { id = DomainName, zonename = ZoneName });
-        }
-
-        private void PreserveHostedRecordAttempt(
-            string? recordType,
-            string? recordName,
-            string? recordContent,
-            string? recordPriority)
-        {
-            TempData["HostedRecordType"] = recordType ?? string.Empty;
-            TempData["HostedRecordName"] = recordName ?? string.Empty;
-            TempData["HostedRecordContent"] = recordContent ?? string.Empty;
-            TempData["HostedRecordPriority"] = recordPriority ?? string.Empty;
-        }
-
-        private void ClearHostedRecordAttempt()
-        {
-            TempData.Remove("HostedRecordType");
-            TempData.Remove("HostedRecordName");
-            TempData.Remove("HostedRecordContent");
-            TempData.Remove("HostedRecordPriority");
-        }
+    private IActionResult BackToList(string message)
+    {
+        TempData["Error"] = message;
+        return RedirectToAction(nameof(My));
     }
 }

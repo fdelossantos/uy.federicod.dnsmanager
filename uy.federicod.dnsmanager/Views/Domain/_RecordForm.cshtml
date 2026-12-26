@@ -1,0 +1,48 @@
+@model DomainManagementViewModel
+@{
+    string type = Model.AttemptedType ?? "A";
+    string fqdn = $"{Model.Domain.DomainName}.{Model.Domain.ZoneName}";
+}
+<details class="new-record" open="@(Model.AttemptedType != null)">
+    <summary class="button primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>Agregar registro</summary>
+    <form asp-action="AddHostedRecord" method="post" data-busy class="surface" id="recordForm">
+        <input type="hidden" name="ZoneName" value="@Model.Domain.ZoneName" />
+        <input type="hidden" name="DomainName" value="@Model.Domain.DomainName" />
+        <div class="record-fields">
+            <div>
+                <label for="recordType">Tipo</label>
+                <select name="RecordType" id="recordType">
+                    @foreach (string option in new[] { "A", "CNAME", "TXT", "MX" })
+                    {
+                        <option value="@option" selected="@(option == type)">@option</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label for="recordName">Nombre</label>
+                <input id="recordName" name="RecordName" value="@Model.AttemptedName" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="www" aria-describedby="nameHint" />
+                <small id="nameHint">
+                    Usá un nombre corto o completo, con o sin punto final. <code>www</code> se publica en <code>www.@fqdn</code>.
+                    @if (Model.Domain.HostedRecordType != "CNAME")
+                    {
+                        <span>Para el nombre base, usá <code>@@</code>.</span>
+                    }
+                </small>
+            </div>
+            <div>
+                <label for="recordContent" id="contentLabel">Contenido</label>
+                <input name="RecordContent" id="recordContent" value="@Model.AttemptedContent" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="contentHint" />
+                <small id="contentHint">Ingresá el valor del registro DNS.</small>
+            </div>
+            <div id="priorityRow">
+                <label for="priority">Prioridad MX</label>
+                <input id="priority" name="RecordPriority" type="number" min="0" max="65535" value="@(Model.AttemptedPriority ?? "10")" />
+                <small>Menor número, mayor prioridad.</small>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="button secondary" data-close hidden>Cancelar</button>
+            <button type="submit" class="button primary">Publicar registro</button>
+        </div>
+    </form>
+</details>

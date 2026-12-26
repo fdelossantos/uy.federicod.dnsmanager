@@ -1,49 +1,55 @@
-﻿@using uy.federicod.dnsmanager.logic.Models
-@model SearchModel
 @{
-    ViewData["Title"] = "DNS Manager";
+    ViewData["Title"] = "Laboratorio de DNS";
 }
-<div class="pagetitle">
-    <h1>@ViewData["Title"]</h1>
-</div><!-- End Page Title -->
-<section class="section">
-    <div class="row">
-        <div class="col-lg-6">
-
-            <div class="card">
-                <div class="card-body">
-                    <h5 class="card-title">Welcome to DNS Manager</h5>
-                    <p>
-                        Use this system to get free subdomains that you can use
-                        to test your web applications and to learn how to
-                        manage domain names on the Internet.
-                    </p>
-                    <p>
-                        This service is provided only to students and teacher
-                        of Universidad ORT Uruguay and it should be used as a
-                        tools provided and supported by your teacher.
-                    </p>
-                    <p>
-                        This system is not provided by Universidad ORT
-                        Uruguay and you will not get additional support.
-                    </p>
-                    <p>
-                        To use this service you have to be enrolled in a
-                        course promoting and supporting this service.
-                    </p>
-                    <p><a asp-action="Index" asp-controller="Search">Search your 
-                        first domain</a> or 
-                        <a asp-action="My" asp-controller="Domain">manage your 
-                            current domains.</a></p>
-                </div>
+<section class="hero" aria-labelledby="hero-title">
+    <div class="wrap hero-content">
+        <div class="hero-intro">
+            <p class="institution"><i class="bi bi-mortarboard" aria-hidden="true"></i>Facultad de Ingeniería <span class="separator">·</span> <span class="university">Universidad ORT Uruguay</span></p>
+            <h1 id="hero-title">Tu laboratorio<br />de <em>DNS</em></h1>
+            <p class="lead">Creá un subdominio gratis y practicá con registros DNS reales sin tener que comprar un dominio.</p>
+            <div class="actions">
+                <a class="button primary" asp-controller="Search" asp-action="Index">
+                    <i class="bi bi-search" aria-hidden="true"></i>Buscar subdominio
+                </a>
+                <a class="button secondary" asp-controller="Domain" asp-action="My">
+                    <i class="bi bi-globe2" aria-hidden="true"></i>Mis subdominios
+                </a>
             </div>
+        </div>
+        <div class="network-art">
+            <img src="~/images/dns-lab.webp" asp-append-version="true" alt="" width="1536" height="1024" fetchpriority="high" />
         </div>
     </div>
 </section>
-
-
-
-
-
-
-
+<div class="wrap">
+    <partial name="_RecordExplorer" />
+    <section class="guide" aria-labelledby="steps">
+        <div>
+            <h2 id="steps">Tu primera práctica</h2>
+            <p>Publicá un registro y comprobá la respuesta desde tu equipo.</p>
+            <a class="practice-link" href="#ejercicios">Practicar sin publicar <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        <div class="steps">
+            <details>
+                <summary>1. Elegí un subdominio</summary>
+                <p>Entrá en <a asp-controller="Search" asp-action="Index">Buscar</a> con tu cuenta de la facultad. Escribí solo un nombre, por ejemplo <code>grupo7</code>. Elegí una de las zonas con disponibilidad. La búsqueda todavía no reserva el nombre.</p>
+            </details>
+            <details>
+                <summary>2. Configurá el registro base</summary>
+                <p>Elegí <strong>Administrar en DNS Manager</strong>. Usá un registro A con la IPv4 que te indicó tu docente o un CNAME con el nombre completo que te dio tu plataforma. Consultá el destino con tu docente si todavía no tenés uno. No incluyas el protocolo ni el puerto.</p>
+                <p>Si la consigna es delegar, elegí <strong>Delegar</strong> e ingresá los servidores de nombres del proveedor. En ese caso los registros se configuran en ese proveedor.</p>
+            </details>
+            <details>
+                <summary>3. Publicá un TXT y consultalo</summary>
+                <p>En <a asp-controller="Domain" asp-action="My">Mis subdominios</a>, abrí un nombre administrado en DNS Manager. Agregá un registro TXT con nombre <code>prueba</code> y contenido <code>hola-dns</code>. Todo lo que publiques en DNS será público. Evitá incluir datos personales o secretos.</p>
+                <p>En la tabla de registros, copiá la consulta del TXT y ejecutala en una terminal. Buscá <code>hola-dns</code> en la respuesta. Si todavía no aparece, esperá a que se renueve la caché DNS y volvé a consultar. Al terminar podés eliminar ese TXT.</p>
+            </details>
+            <partial name="_Practice" />
+            <details id="acceso">
+                <summary>Acceso y soporte del laboratorio</summary>
+                <p>El acceso está reservado a estudiantes y docentes de los cursos participantes de la Facultad de Ingeniería de Universidad ORT Uruguay. Iniciá sesión con tu cuenta institucional.</p>
+                <p>Esta herramienta es una iniciativa de docentes. Universidad ORT Uruguay no presta el servicio ni brinda soporte técnico. Para consultas, contactá a tu docente.</p>
+            </details>
+        </div>
+    </section>
+</div>

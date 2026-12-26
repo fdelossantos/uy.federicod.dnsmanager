@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.Identity.Web;
 using Microsoft.Identity.Web.UI;
 using uy.federicod.dnsmanager.Security;
+using uy.federicod.dnsmanager.logic;
 
 namespace uy.federicod.dnsmanager
 {
@@ -33,6 +34,11 @@ namespace uy.federicod.dnsmanager
                     .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
             }
 
+            builder.Services.AddScoped(_ => new Service(
+                builder.Configuration["Cloudflare:UserName"] ?? "token",
+                builder.Configuration["Cloudflare:ApiKey"] ?? throw new InvalidOperationException("Missing Cloudflare configuration."),
+                builder.Configuration.GetConnectionString("default") ?? throw new InvalidOperationException("Missing database configuration.")));
+            builder.Services.AddScoped<Domains>();
             builder.Services.AddControllersWithViews(options =>
             {
                 var policy = new AuthorizationPolicyBuilder()

@@ -6,17 +6,14 @@ namespace uy.federicod.dnsmanager.Models;
 
 public sealed class DomainRegistrationViewModel : IValidatableObject
 {
-    [Required]
-    [StringLength(63)]
-    [RegularExpression(
-        @"^(?!-)[A-Za-z0-9-]+(?<!-)$",
-        ErrorMessage = "The subdomain can contain letters, numbers, and interior hyphens only.")]
+    [Required(ErrorMessage = "Falta el nombre del subdominio.")]
+    [RegularExpression(SearchViewModel.LabelPattern, ErrorMessage = SearchViewModel.LabelError)]
     public string DomainName { get; set; } = string.Empty;
 
-    [Required]
+    [Required(ErrorMessage = "Falta la zona.")]
     public string ZoneName { get; set; } = string.Empty;
 
-    [Required]
+    [Required(ErrorMessage = "Elegí quién administrará el DNS.")]
     public string DelegationType { get; set; } = "Hosted";
 
     public string HostedRecordType { get; set; } = HostedRecordRules.AddressType;
@@ -32,7 +29,7 @@ public sealed class DomainRegistrationViewModel : IValidatableObject
             if (!HostedRecordRules.TryNormalizeRecordType(HostedRecordType, out var normalizedType))
             {
                 yield return new ValidationResult(
-                    "Choose A or CNAME as the base record type.",
+                    "Elegí A o CNAME como registro base.",
                     [nameof(HostedRecordType)]);
                 yield break;
             }
@@ -57,7 +54,7 @@ public sealed class DomainRegistrationViewModel : IValidatableObject
             if (nameservers.Count == 0)
             {
                 yield return new ValidationResult(
-                    "Enter at least one fully qualified name server.",
+                    "Ingresá el nombre completo de al menos un servidor DNS.",
                     [nameof(Nameservers)]);
                 yield break;
             }
@@ -68,7 +65,7 @@ public sealed class DomainRegistrationViewModel : IValidatableObject
             if (invalidNameservers.Count > 0)
             {
                 yield return new ValidationResult(
-                    $"Invalid name servers: {string.Join(", ", invalidNameservers)}.",
+                    $"Revisá los nombres de estos servidores. {string.Join(", ", invalidNameservers)}.",
                     [nameof(Nameservers)]);
             }
 
@@ -76,7 +73,7 @@ public sealed class DomainRegistrationViewModel : IValidatableObject
         }
 
         yield return new ValidationResult(
-            "Choose how DNS should be managed.",
+            "Elegí quién administrará el DNS.",
             [nameof(DelegationType)]);
     }
 

@@ -1,12 +1,8 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 
-namespace uy.federicod.dnsmanager.UI.Controllers
+namespace uy.federicod.dnsmanager.UI.Controllers;
+
+public class AdminController : Controller
 {
-    public class AdminController : Controller
-    {
-        public IActionResult Index()
-        {
-            return View();
-        }
-    }
+    public IActionResult Index() => RedirectToAction("My", "Domain");
 }

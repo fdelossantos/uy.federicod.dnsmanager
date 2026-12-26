@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -8,9 +8,9 @@ namespace uy.federicod.dnsmanager.logic.Models
 {
     public class DomainModel
     {
-        public string DomainName { get; set; }
-        public string AccountId { get; set; }
-        public string ZoneId { get; set; }
+        public string DomainName { get; set; } = string.Empty;
+        public string AccountId { get; set; } = string.Empty;
+        public string ZoneId { get; set; } = string.Empty;
         public string? ZoneName { get; set; }
         public string DelegationType { get; set; } // Delegated | Hosted
         public string? HostedRecordType { get; set; } // A | CNAME for Hosted domains

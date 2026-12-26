@@ -1,0 +1,41 @@
+@model uy.federicod.dnsmanager.logic.Models.DomainModel
+@{
+    string? command = DomainManagementViewModel.LookupCommand("NS", $"{Model.DomainName}.{Model.ZoneName}");
+}
+<div class="servers">
+    <h2>Servidores de nombres</h2>
+    <p>La delegación indica qué servidores responden por tu subdominio. Administrá los demás registros en el proveedor externo.</p>
+    <ul class="rows">
+        @foreach (string server in Model.NameServers ?? [])
+        {
+            <li>
+                <span class="tag">NS</span>
+                <code class="grow">@server</code>
+                <form asp-action="RemoveNameserver" method="post" data-busy data-confirm="¿Quitar el servidor @server de esta delegación?">
+                    <input type="hidden" name="ZoneName" value="@Model.ZoneName" />
+                    <input type="hidden" name="DomainName" value="@Model.DomainName" />
+                    <input type="hidden" name="Nameserver" value="@server" />
+                    <button type="submit" class="query danger" aria-label="Quitar @server"><i class="bi bi-trash" aria-hidden="true"></i> Quitar</button>
+                </form>
+            </li>
+        }
+    </ul>
+    @if (Model.NameServers is not { Count: > 0 })
+    {
+        <p class="notice error">La delegación está sin servidores. Agregá al menos uno para que el subdominio pueda responder.</p>
+    }
+    else if (command != null)
+    {
+        <button class="query" type="button" data-copy="@command" title="@command" hidden><i class="bi bi-terminal" aria-hidden="true"></i> Copiar consulta NS</button>
+        <noscript><code>@command</code></noscript>
+    }
+    <form asp-action="AddNameserver" method="post" class="surface" data-busy>
+        <input type="hidden" value="@Model.ZoneName" name="ZoneName" />
+        <input type="hidden" value="@Model.DomainName" name="DomainName" />
+        <label for="nameserver">Agregar servidor de nombres</label>
+        <div class="inline-form">
+            <input type="text" id="nameserver" name="Nameserver" required placeholder="ns1.proveedor.example" autocomplete="off" autocapitalize="none" spellcheck="false" />
+            <button type="submit" class="button primary">Agregar servidor</button>
+        </div>
+    </form>
+</div>

@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <Version>2.0.0</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>aspnet-uy.federicod.dnsmanager-e9124c81-56db-4d69-9b11-8649607f6e98</UserSecretsId>
@@ -10,12 +11,12 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.34" NoWarn="NU1605" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="8.0.34" NoWarn="NU1605" />
-    <PackageReference Include="Azure.Identity" Version="1.11.4" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="8.0.1" />
     <PackageReference Include="System.Formats.Asn1" Version="8.0.2" />
-    <PackageReference Include="Microsoft.Identity.Web" Version="2.15.2" />
-    <PackageReference Include="Microsoft.Identity.Web.UI" Version="2.15.2" />
-    <PackageReference Include="Microsoft.Identity.Web.DownstreamApi" Version="2.15.2" />
+    <PackageReference Include="Microsoft.Identity.Web" Version="3.16.0" />
+    <PackageReference Include="Microsoft.Identity.Web.UI" Version="3.16.0" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.5" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,6 +25,10 @@
 
   <ItemGroup>
     <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+    <!-- The legacy template and its demo assets are not used by the lab. -->
+    <None Remove="Views/Shared/_Layout.cshtml.css" />
+    <Content Remove="Views/Shared/_Layout.cshtml;Views/Shared/_Layout.cshtml.css;wwwroot/assets/**;wwwroot/lib/**" />
+    <Content Include="wwwroot/assets/vendor/bootstrap-icons/bootstrap-icons.min.css;wwwroot/assets/vendor/bootstrap-icons/fonts/*.woff*" />
   </ItemGroup>
 
 </Project>

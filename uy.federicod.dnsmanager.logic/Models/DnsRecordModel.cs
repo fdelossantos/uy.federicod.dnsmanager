@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -8,10 +8,11 @@ namespace uy.federicod.dnsmanager.logic.Models
 {
     public class DnsRecordModel
     {
-        public string Id { get; set; }           // Cloudflare record Id
-        public string Type { get; set; }         // A | CNAME | TXT
-        public string Name { get; set; }         // FQDN
-        public string Content { get; set; }      // IP / hostname / text
+        public string Id { get; set; } = string.Empty;           // Cloudflare record Id
+        public string Type { get; set; } = string.Empty;         // A | CNAME | TXT | MX
+        public string Name { get; set; } = string.Empty;         // FQDN
+        public string Content { get; set; } = string.Empty;      // IP / hostname / text
+        public int? Priority { get; set; }
         public bool Deletable { get; set; }      // false para el registro base
         public bool IsBaseRecord { get; set; }   // A o CNAME inicial
     }

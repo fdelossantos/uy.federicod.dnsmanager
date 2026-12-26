@@ -1,62 +1,50 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using System.Reflection;
+using Microsoft.AspNetCore.Mvc;
 using uy.federicod.dnsmanager.logic;
 using uy.federicod.dnsmanager.logic.Models;
+using uy.federicod.dnsmanager.Models;
 
-namespace uy.federicod.dnsmanager.UI.Controllers
+namespace uy.federicod.dnsmanager.UI.Controllers;
+
+public class SearchController(Service service, ILogger<SearchController> logger) : Controller
 {
-    public class SearchController : Controller
+    [HttpGet]
+    public async Task<IActionResult> Index(string? domain = null)
     {
-        private readonly IConfiguration configuration;
-        private readonly ILogger<SearchController> _logger;
-        private readonly Service service;
-
-        public SearchController(IConfiguration config, ILogger<SearchController> logger)
-        {
-            configuration = config;
-            _logger = logger;
-            service = new(configuration["Cloudflare:UserName"], configuration["Cloudflare:ApiKey"], configuration.GetConnectionString("default"));
-        }
-
-        public async Task<IActionResult> IndexAsync()
-        {
-            Dictionary<string, string> allzones = (Dictionary<string, string>)await service.GetAvailableZonesAsync();
-            ViewBag.allzones = allzones;
-
-            return View();
-        }
-
-        // POST: AdminController/Create
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<ActionResult> IndexAsync(IFormCollection collection)
-        {
-            string domainName = collection["domain"].ToString().ToLower();
-            Service service = new(configuration["Cloudflare:UserName"], configuration["Cloudflare:ApiKey"], configuration.GetConnectionString("default"));
-            List<SearchModel> searchModels = [];
-            Dictionary<string, string> allzones = (Dictionary<string, string>)await service.GetAvailableZonesAsync();
-            foreach(var zone in  allzones)
-            {
-                SearchModel model = await service.SearchDomainAsync(domainName, zone.Value);
-                searchModels.Add(model);
-            }
-
-            return View("Found", searchModels);
-
-            //if (model.Available)
-            //    return View("Found", model);
-            //else
-            //    return View("NotAvailable", model);
-        }
-
-        public IActionResult Found() 
-        { 
-            return View(); 
-        }
-
-        public IActionResult NotAvailable() 
-        { 
-            return View(); 
-        }
+        var zones = await service.GetAvailableZonesAsync();
+        return View(new SearchViewModel { Domain = domain ?? "", Zones = zones.Keys.ToArray() });
     }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Index(SearchViewModel model)
+    {
+        var zones = await service.GetAvailableZonesAsync();
+        model.Zones = zones.Keys.ToArray();
+        if (!ModelState.IsValid)
+            return View(model);
+
+        model.Results = await Task.WhenAll(zones.Select(async zone =>
+        {
+            try
+            {
+                return await service.SearchDomainAsync(model.Domain, zone.Value);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning("Availability failed for {Zone}: {Error}", zone.Key, ex.GetType().Name);
+                return new SearchModel
+                {
+                    Domain = model.Domain,
+                    ZoneName = zone.Key,
+                    Available = false,
+                    Message = "No se pudo consultar esta zona. Volvé a intentar."
+                };
+            }
+        }));
+        return View(model);
+    }
+
+    // Keep legacy bookmarks usable without assuming there are search results.
+    public IActionResult Found() => RedirectToAction(nameof(Index));
+    public IActionResult NotAvailable() => RedirectToAction(nameof(Index));
 }

@@ -75,7 +75,7 @@ public sealed class HostedRecordRulesTests
             out var errorMessage);
 
         Assert.False(valid);
-        Assert.Contains("own hostname", errorMessage);
+        Assert.Contains("su propio nombre", errorMessage);
     }
 
     [Theory]
@@ -135,7 +135,7 @@ public sealed class HostedRecordRulesTests
             out var errorMessage);
 
         Assert.False(valid);
-        Assert.Contains("hosted domain", errorMessage);
+        Assert.Contains("tu subdominio", errorMessage);
     }
 
     [Theory]

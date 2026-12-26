@@ -1,0 +1,36 @@
+@{
+    var scenarios = new[] {
+        new { Prompt = "Una plataforma te pide publicar un texto para verificar que controlás tu subdominio. ¿Qué registro elegís?", Answer = "TXT", Reason = "TXT permite publicar una cadena de texto que la plataforma puede consultar." },
+        new { Prompt = "Tu docente te dio la dirección IPv4 de un servidor. ¿Qué registro conecta el nombre de tu aplicación con esa dirección?", Answer = "A", Reason = "A asocia el nombre directamente a una dirección IPv4." },
+        new { Prompt = "Querés que otro proveedor tenga autoridad para responder por tu subdominio. ¿Qué registro usás para delegar?", Answer = "NS", Reason = "NS indica los servidores de nombres responsables de la zona delegada." },
+        new { Prompt = "El servicio de alojamiento te dio un nombre de destino para usar como alias de www. ¿Qué registro corresponde?", Answer = "CNAME", Reason = "CNAME apunta a otro nombre DNS. Si la IP de destino cambia, el alias sigue apuntando al mismo nombre." },
+        new { Prompt = "Dos servidores pueden recibir correo para tu dominio. ¿Qué registro permite indicar cuál se intenta primero?", Answer = "MX", Reason = "MX indica el servidor de correo y su prioridad. Se intenta primero el de menor valor numérico." }
+    };
+}
+<details id="ejercicios" class="practice">
+    <summary>Autoevaluación de DNS</summary>
+    <p>Resolvé los cinco casos sin publicar cambios. Tus respuestas no se guardan.</p>
+    @for (int index = 0; index < scenarios.Length; index++)
+    {
+        var item = scenarios[index];
+        <div class="exercise" data-answer="@item.Answer">
+            <small>Caso @(index + 1) de @scenarios.Length</small>
+            <h3 tabindex="-1" id="question-@index">@item.Prompt</h3>
+            <div class="options" role="group" aria-labelledby="question-@index" hidden>
+                @foreach (string type in new[] { "A", "CNAME", "TXT", "MX", "NS" })
+                {
+                    <button class="button compact secondary" type="button" value="@type">@type</button>
+                }
+            </div>
+            <div class="feedback" role="status" aria-live="polite"></div>
+            <details class="solution">
+                <summary>Ver respuesta</summary>
+                <p>@item.Reason</p>
+            </details>
+            <button type="button" class="query advance" hidden>
+                @(index == scenarios.Length - 1 ? "Volver a practicar" : "Siguiente caso")
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+        </div>
+    }
+</details>

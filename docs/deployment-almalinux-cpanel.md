@@ -75,7 +75,8 @@ For descendant CNAME validation, include at least one service-style record whose
 ```bash
 systemctl status dnsmanager --no-pager
 curl -i https://dnsmanager.federicod.com/healthz
-curl -i https://federicod.com/
+curl -i http://dnsmanager.federicod.com/
+curl -i https://dnsmanager.federicod.com/Domain/My
 ```
 
 Protected routes must redirect to the Universidad ORT Entra tenant when `Authentication__Provider=Entra`.
@@ -85,3 +86,11 @@ Protected routes must redirect to the Universidad ORT Entra tenant when `Authent
 En este host compartido, `/home/fdcom/apps/dnsmanager/releases` y los directorios de entrega deben permitir acceso únicamente a `fdcom` y root. Apache envía las peticiones por HTTP a Kestrel y no necesita recorrer las entregas. La configuración de la aplicación debe tener modo 0600. Mantener el fichero de entorno de systemd protegido como arriba.
 
 Antes de reemplazar una entrega, cotejar el identificador del código servido y el manifiesto NuGet de la release. Si una entrega histórica contiene vistas compiladas que difieren del árbol Git limpio, un mantenimiento exclusivo de dependencias puede conservar el ejecutable, los ensamblados propios y los contenidos instalados e incorporar las dependencias y el manifiesto de la publicación compatible. Verificar los hashes de los archivos conservados, probar el directorio nuevo con Entra en loopback y conservar la entrega anterior como reversión. Validar el endpoint de salud y los desafíos de autenticación después de activar el enlace. Para auditar todas las dependencias se puede usar `dotnet restore -p:NuGetAuditMode=all`.
+
+## Entrega 2.0
+
+1. Ejecutar la compilación, las pruebas y la publicación del README. No hay migración SQL adicional a las dos existentes. Validar que la publicación solo contiene configuración pública con marcadores y que la fuente, el SVG, el WebP, `lab.css`, `lab.js` y las fuentes de los íconos están presentes.
+2. Comprimir la publicación y comparar el SHA-256 tras transferirla. Extraer en un directorio nuevo dentro de `/home/fdcom/apps/dnsmanager/releases`, propiedad de `fdcom`, modo 0700. Proteger `appsettings.json` con 0600. Conservar la ruta anterior de `current` para poder revertir.
+3. Probar la candidata con Entra antes del cambio de enlace. Para el control privado se puede usar una unidad transitoria de `systemd-run` con `User=fdcom`, `UMask=0077`, tiempo de vida limitado, directorio de trabajo de la nueva entrega y el mismo `EnvironmentFile` leído por systemd. Usar un socket Unix dentro del directorio privado en lugar de un puerto compartido. Pasar la dirección del socket en `--urls=http://unix:/ruta/privada/lab.sock`. Con `curl --unix-socket`, enviar el host canónico y `X-Forwarded-Proto: https`. Nunca dirigir el proxy público al socket de prueba.
+4. Si se realiza la prueba de escritura con una identidad sintética, usar exclusivamente otra instancia privada temporal y configurar el proveedor de prueba solo en ese proceso. Confirmar que no existan los nombres ni descendientes antes de crearlos. Probar A, CNAME, TXT, MX y NS. Verificar las respuestas autoritativas. Quitar los registros temporales mediante la aplicación, comprobar todas las páginas de Cloudflare y confirmar que no queden filas de esa prueba en `Domains`, `DomainNameservers` ni `Records`. Detener la unidad, retirar el socket y verificar Entra en el proceso público.
+5. Cambiar el enlace `current` de forma atómica y reiniciar `dnsmanager`. Comprobar `systemctl status dnsmanager`, la salud pública con 200, redirección de HTTP a HTTPS, recursos estáticos y los desafíos de `/Search` y `/Domain/My` con 302 hacia Entra y retorno a `https://dnsmanager.federicod.com/signin-oidc`. Evitar registrar cabeceras con cookies o parámetros de sesión. Ante un fallo, restaurar el enlace anterior y reiniciar el servicio.

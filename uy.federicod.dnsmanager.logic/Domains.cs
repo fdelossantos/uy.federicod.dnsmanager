@@ -44,12 +44,12 @@ namespace uy.federicod.dnsmanager.logic
                 results.Add(new DomainModel()
                 {
                     AccountId = AccountId,
-                    DelegationType = reader["DelegationType"].ToString(),
+                    DelegationType = reader.GetString("DelegationType"),
                     HostedRecordType = reader["HostedRecordType"] == DBNull.Value
                         ? null
                         : reader["HostedRecordType"].ToString(),
-                    DomainName = reader["DomainName"].ToString(),
-                    ZoneId = reader["ZoneId"].ToString()
+                    DomainName = reader.GetString("DomainName"),
+                    ZoneId = reader.GetString("ZoneId")
                 });
 
             }
@@ -59,47 +59,42 @@ namespace uy.federicod.dnsmanager.logic
 
         }
 
-        public async Task<DomainModel?> GetUserDomainAsync(string DomainName, string ZoneId , string AccountId)
+        public async Task<DomainModel?> GetUserDomainAsync(string domainName, string zoneId, string accountId)
         {
-            DomainModel result = new();
-            string query = "SELECT * FROM Domains WHERE AccountId = @AccountId AND ZoneId = @ZoneId AND DomainName = @DomainName";
+            var domain = await FindRegistrationAsync(domainName, zoneId, accountId);
+            if (domain?.DelegationType == "Delegated")
+                domain.NameServers = await GetNameServersAsync(domain.DomainName, domain.ZoneId);
+            return domain;
+        }
 
-            int count = 0;
-            using (MySqlConnection connection = new(s.DBConnString))
+        // Check the authenticated owner before reading or changing any DNS data.
+        private async Task<DomainModel?> FindRegistrationAsync(string domainName, string zoneId, string accountId)
+        {
+            if (string.IsNullOrWhiteSpace(accountId) || string.IsNullOrWhiteSpace(domainName))
+                return null;
+
+            using var connection = new MySqlConnection(s.DBConnString);
+            await connection.OpenAsync();
+            using var command = connection.CreateCommand();
+            command.CommandText = @"SELECT DomainName, AccountId, DelegationType, HostedRecordType FROM Domains
+                                    WHERE DomainName = @DomainName AND ZoneId = @ZoneId AND AccountId = @AccountId";
+            command.Parameters.AddWithValue("@DomainName", domainName);
+            command.Parameters.AddWithValue("@ZoneId", zoneId);
+            command.Parameters.AddWithValue("@AccountId", accountId);
+            using var reader = await command.ExecuteReaderAsync();
+            if (!await reader.ReadAsync() ||
+                !string.Equals(reader.GetString("DomainName"), domainName, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(reader.GetString("AccountId"), accountId, StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            return new DomainModel
             {
-                connection.Open();
-
-                using MySqlCommand command = new(query, connection);
-                command.Parameters.AddWithValue("DomainName", DomainName);
-                command.Parameters.AddWithValue("ZoneId", ZoneId);
-                command.Parameters.AddWithValue("AccountId", AccountId);
-
-                using MySqlDataReader reader = command.ExecuteReader();
-                while (reader.Read())
-                {
-                    result = new DomainModel()
-                    {
-                        AccountId = AccountId,
-                        DelegationType = reader["DelegationType"].ToString(),
-                        HostedRecordType = reader["HostedRecordType"] == DBNull.Value
-                            ? null
-                            : reader["HostedRecordType"].ToString(),
-                        DomainName = reader["DomainName"].ToString(),
-                        ZoneId = reader["ZoneId"].ToString()
-                    };
-                    count++;
-                }
-            }
-
-            // Agregar nameservers
-            result.NameServers = await GetNameServersAsync(DomainName, ZoneId);
-
-
-            if (count > 0)
-                return result;
-            else 
-                return null; 
-
+                AccountId = accountId,
+                ZoneId = zoneId,
+                DomainName = reader.GetString("DomainName"),
+                DelegationType = reader.GetString("DelegationType"),
+                HostedRecordType = reader["HostedRecordType"] as string
+            };
         }
 
         public async Task<(bool Ok, string Message)> CreateAsync(
@@ -112,7 +107,7 @@ namespace uy.federicod.dnsmanager.logic
             bool isDelegated = string.Equals(request.DelegationType, "Delegated", StringComparison.Ordinal);
             if (!isHosted && !isDelegated)
             {
-                return (false, "Choose how DNS should be managed.");
+                return (false, "Elegí cómo administrar el DNS.");
             }
 
             string? normalizedRecordType = null;
@@ -121,7 +116,7 @@ namespace uy.federicod.dnsmanager.logic
             {
                 if (!HostedRecordRules.TryNormalizeRecordType(request.HostedRecordType, out normalizedRecordType))
                 {
-                    return (false, "Choose A or CNAME as the base record type.");
+                    return (false, "Elegí A o CNAME como registro base.");
                 }
 
                 string baseFqdn = $"{request.DomainName}.{request.ZoneName}";
@@ -139,7 +134,7 @@ namespace uy.federicod.dnsmanager.logic
                      request.NameServers.Any(nameserver =>
                          !HostedRecordRules.TryNormalizeHostname(nameserver, out _)))
             {
-                return (false, "Enter at least one valid fully qualified name server.");
+                return (false, "Ingresá al menos un servidor de nombres válido.");
             }
 
             DomainModel model = new()
@@ -154,7 +149,7 @@ namespace uy.federicod.dnsmanager.logic
 
             if (!AddToDB(model, realAccount))
             {
-                return (false, "The domain registration could not be saved.");
+                return (false, "No se pudo guardar el subdominio.");
             }
 
             if (isHosted)
@@ -162,25 +157,22 @@ namespace uy.federicod.dnsmanager.logic
                 try
                 {
                     await RegisterHostedAsync(model, normalizedTarget!);
-                    return (true, $"{normalizedRecordType} record created.");
+                    return (true, $"Se creó el registro {normalizedRecordType}.");
                 }
-                catch (Exception ex)
+                catch (InvalidOperationException)
                 {
-                    await DeleteDomainRegistrationAsync(
-                        model.DomainName,
-                        model.ZoneId,
-                        model.AccountId);
-                    return (false, ex.Message);
+                    await DeleteDomainRegistrationAsync(model.DomainName, model.ZoneId, model.AccountId);
+                    return (false, "No se pudo publicar el registro base. Revisá los datos y la disponibilidad.");
                 }
             }
 
-            Dictionary<string, string>? delegatedResults = RegisterDelegated(model);
-            if (delegatedResults is null)
+            foreach (var nameserver in request.NameServers)
             {
-                return (true, "Delegation created.");
+                var (ok, _) = await AddNameserverAsync(model.DomainName, model.ZoneId, nameserver, model.AccountId);
+                if (!ok)
+                    return (false, "No se pudo completar la delegación. Revisá los servidores en Mis subdominios antes de volver a intentarlo.");
             }
-
-            return (false, delegatedResults.Values.FirstOrDefault() ?? "The delegation could not be created.");
+            return (true, "Delegación creada.");
         }
 
         private bool AddToDB(DomainModel domainModel, AccountModel accountModel)
@@ -217,45 +209,6 @@ namespace uy.federicod.dnsmanager.logic
             return false;
         }
 
-        private Dictionary<string, string>? RegisterDelegated(DomainModel model)
-        {
-            bool atLeastOneNameserver = false;
-            Dictionary<string, string> results = new();
-
-            foreach (string NameServer in model.NameServers)
-            {
-                NewDnsRecord dnsRecord = new()
-                {
-                    Name = model.DomainName,
-                    Content = NameServer,
-                    Priority = 0,
-                    Proxied = false,
-                    Ttl = 1,
-                    Type = CloudFlare.Client.Enumerators.DnsRecordType.Ns,
-                    Comment = model.AccountId
-                };
-                var cfresult = s.client.Zones.DnsRecords.AddAsync(model.ZoneId, dnsRecord).Result;
-
-                if (cfresult.Success)
-                {
-                    atLeastOneNameserver = true;
-                }
-                else
-                {
-                    results.Add(NameServer, cfresult.Messages.ToString());
-                }
-            }
-
-            if (!atLeastOneNameserver)
-            {
-                return results;
-            }
-            else
-            {
-                return null;
-            }
-        }
-
         private async Task RegisterHostedAsync(DomainModel model, string normalizedTarget)
         {
             NewDnsRecord dnsRecord = HostedRecordRules.BuildBaseRecord(
@@ -267,9 +220,7 @@ namespace uy.federicod.dnsmanager.logic
             var cfResult = await s.client.Zones.DnsRecords.AddAsync(model.ZoneId, dnsRecord);
             if (!cfResult.Success)
             {
-                throw new Exception(
-                    cfResult.Errors?.FirstOrDefault()?.Message ??
-                    "Cloudflare rejected the hosted record.");
+                throw new InvalidOperationException("Cloudflare rejected the hosted record.");
             }
         }
 
@@ -278,6 +229,9 @@ namespace uy.federicod.dnsmanager.logic
             if (string.IsNullOrWhiteSpace(domainName)) throw new ArgumentException("domainName required");
             if (string.IsNullOrWhiteSpace(zoneId)) throw new ArgumentException("zoneId required");
             if (string.IsNullOrWhiteSpace(zoneName)) throw new ArgumentException("zoneName required");
+
+            if (await FindRegistrationAsync(domainName, zoneId, accountId) == null)
+                return false;
 
             // 1) List all DNS records (paged) via Cloudflare HTTP API
             string baseFqdn = $"{domainName}.{zoneName}".ToLowerInvariant();
@@ -332,10 +286,9 @@ namespace uy.federicod.dnsmanager.logic
                 {
                     var delUrl = $"https://api.cloudflare.com/client/v4/zones/{zoneId}/dns_records/{rec.Id}";
                     using var delResp = await http.DeleteAsync(delUrl);
+                    // Keep ownership for a retry when a partial deletion fails.
                     if (!delResp.IsSuccessStatusCode)
-                    {
-                        // keep going; optionally log delResp.Content
-                    }
+                        return false;
                 }
             }
 
@@ -402,9 +355,13 @@ namespace uy.federicod.dnsmanager.logic
         public async Task<(bool Success, string Message)> AddNameserverAsync(
             string domainName, string zoneId, string nameserver, string accountId)
         {
-            if (string.IsNullOrWhiteSpace(domainName)) return (false, "DomainName is required.");
-            if (string.IsNullOrWhiteSpace(zoneId)) return (false, "ZoneId is required.");
-            if (string.IsNullOrWhiteSpace(nameserver)) return (false, "Nameserver is required.");
+            if (string.IsNullOrWhiteSpace(domainName)) return (false, "Falta el subdominio.");
+            if (string.IsNullOrWhiteSpace(zoneId)) return (false, "Falta la zona.");
+            if (string.IsNullOrWhiteSpace(nameserver)) return (false, "Ingresá un servidor de nombres.");
+
+            var registration = await FindRegistrationAsync(domainName, zoneId, accountId);
+            if (registration?.DelegationType != "Delegated")
+                return (false, "No se encontró la delegación para esta cuenta.");
 
             // Normalize NS (Cloudflare Content should not end with '.')
             var nsContent = NormalizeNs(nameserver);
@@ -412,7 +369,7 @@ namespace uy.federicod.dnsmanager.logic
             // Optional: avoid duplicates by checking existing NS
             var existing = await GetNameServersAsync(domainName, zoneId);
             if (existing.Any(x => string.Equals(x.TrimEnd('.'), nsContent, StringComparison.OrdinalIgnoreCase)))
-                return (true, "Nameserver already present.");
+                return (true, "El servidor ya estaba registrado.");
 
             // Create NS record (same pattern you use in RegisterDelegated)
             var dnsRecord = new NewDnsRecord
@@ -429,32 +386,36 @@ namespace uy.federicod.dnsmanager.logic
             var cfResult = await s.client.Zones.DnsRecords.AddAsync(zoneId, dnsRecord);
             if (!cfResult.Success)
             {
-                var err = cfResult.Errors?.FirstOrDefault()?.Message ?? "Cloudflare add failed.";
+                var err = cfResult.Errors?.FirstOrDefault()?.Message ?? "No se pudo publicar el registro en Cloudflare.";
                 return (false, err);
             }
 
             // Best-effort DB insert (optional). If table doesn't exist, it is safely ignored.
             await TryInsertDomainNameserverAsync(domainName, zoneId, nsContent, accountId);
 
-            return (true, $"Nameserver '{nsContent}.' added.");
+            return (true, $"Agregaste el servidor {nsContent}.");
         }
 
         /// <summary>
         /// Removes a NS record for a delegated subdomain in Cloudflare and deletes it from DB (best-effort).
         /// </summary>
         public async Task<(bool Success, string Message)> RemoveNameserverAsync(
-            string domainName, string zoneId, string nameserver)
+            string domainName, string zoneId, string nameserver, string accountId)
         {
-            if (string.IsNullOrWhiteSpace(domainName)) return (false, "DomainName is required.");
-            if (string.IsNullOrWhiteSpace(zoneId)) return (false, "ZoneId is required.");
-            if (string.IsNullOrWhiteSpace(nameserver)) return (false, "Nameserver is required.");
+            var registration = await FindRegistrationAsync(domainName, zoneId, accountId);
+            if (registration?.DelegationType != "Delegated")
+                return (false, "No se encontró la delegación para esta cuenta.");
+
+            if (string.IsNullOrWhiteSpace(domainName)) return (false, "Falta el subdominio.");
+            if (string.IsNullOrWhiteSpace(zoneId)) return (false, "Falta la zona.");
+            if (string.IsNullOrWhiteSpace(nameserver)) return (false, "Ingresá un servidor de nombres.");
 
             var nsContent = NormalizeNs(nameserver);
 
             // Build full name (subdomain.zone) using zones lookup
             var zonesById = await s.GetAvailableZonesByIdAsync(); // id -> name
             if (!zonesById.TryGetValue(zoneId, out var zoneName))
-                return (false, "ZoneId not found.");
+                return (false, "La zona no está disponible.");
 
             // Find NS records for this subdomain
             var filter = new DnsRecordFilter
@@ -469,24 +430,27 @@ namespace uy.federicod.dnsmanager.logic
                              .FirstOrDefault(r => string.Equals(r.Content?.TrimEnd('.'), nsContent, StringComparison.OrdinalIgnoreCase));
 
             if (target == null)
-                return (false, "Nameserver not found.");
+                return (false, "No se encontró ese servidor.");
 
             var del = await s.client.Zones.DnsRecords.DeleteAsync(zoneId, target.Id);
             if (!del.Success)
             {
-                var err = del.Errors?.FirstOrDefault()?.Message ?? "Cloudflare delete failed.";
+                var err = del.Errors?.FirstOrDefault()?.Message ?? "No se pudo eliminar el registro en Cloudflare.";
                 return (false, err);
             }
 
             // Best-effort DB delete (optional)
             await TryDeleteDomainNameserverAsync(domainName, zoneId, nsContent);
 
-            return (true, $"Nameserver '{nsContent}.' removed.");
+            return (true, $"Quitaste el servidor {nsContent}.");
         }
 
         // Listar registros del dominio hosted (incluye subdominios debajo)
-        public async Task<List<DnsRecordModel>> GetHostedRecordsAsync(string domainName, string zoneId, string accountId = null)
+        public async Task<List<DnsRecordModel>> GetHostedRecordsAsync(string domainName, string zoneId, string accountId)
         {
+            var registration = await FindRegistrationAsync(domainName, zoneId, accountId);
+            if (registration?.DelegationType != "Hosted")
+                return [];
             var zonesById = await s.GetAvailableZonesByIdAsync();
             if (!zonesById.TryGetValue(zoneId, out var zoneName))
                 return new List<DnsRecordModel>();
@@ -533,6 +497,8 @@ namespace uy.federicod.dnsmanager.logic
                             Type = type,
                             Name = name,
                             Content = content,
+                            Priority = type == "MX" && r.TryGetProperty("priority", out var priority)
+                                && priority.TryGetInt32(out int value) ? value : null,
                             Deletable = !isBaseRecord,
                             IsBaseRecord = isBaseRecord
                         });
@@ -560,17 +526,17 @@ namespace uy.federicod.dnsmanager.logic
 
         // Crear registro Hosted (A, CNAME, TXT, MX)
         public async Task<(bool Ok, string Msg)> CreateHostedRecordAsync(
-            string zoneId, string domainName, string type, string inputName, string content, string accountId, string recordPriority = null)
+            string zoneId, string domainName, string type, string inputName, string content, string accountId, string? recordPriority = null)
         {
-            if (string.IsNullOrWhiteSpace(zoneId)) return (false, "ZoneId is required.");
-            if (string.IsNullOrWhiteSpace(domainName)) return (false, "DomainName is required.");
-            if (string.IsNullOrWhiteSpace(type)) return (false, "Type is required.");
-            if (string.IsNullOrWhiteSpace(inputName)) return (false, "Name is required.");
-            if (string.IsNullOrWhiteSpace(content)) return (false, "Content is required.");
+            if (string.IsNullOrWhiteSpace(zoneId)) return (false, "Falta la zona.");
+            if (string.IsNullOrWhiteSpace(domainName)) return (false, "Falta el subdominio.");
+            if (string.IsNullOrWhiteSpace(type)) return (false, "Elegí un tipo de registro.");
+            if (string.IsNullOrWhiteSpace(inputName)) return (false, "Ingresá el nombre del registro.");
+            if (string.IsNullOrWhiteSpace(content)) return (false, "Ingresá el contenido del registro.");
 
             var zonesById = await s.GetAvailableZonesByIdAsync();
             if (!zonesById.TryGetValue(zoneId, out var zoneName))
-                return (false, "Zone not found.");
+                return (false, "La zona no está disponible.");
 
             string baseFqdn = $"{domainName}.{zoneName}";
             if (!HostedRecordRules.TryNormalizeRecordName(
@@ -583,11 +549,13 @@ namespace uy.federicod.dnsmanager.logic
                 return (false, nameError);
             }
 
+            if (type.Trim().ToUpperInvariant() is not ("A" or "CNAME" or "TXT" or "MX"))
+                return (false, "Elegí A, CNAME, TXT o MX.");
             var cfType = ParseType(type);
 
-            var registration = await GetHostedRegistrationAsync(domainName, zoneId, accountId);
-            if (!registration.Exists)
-                return (false, "The hosted domain was not found for the current user.");
+            var registration = await FindRegistrationAsync(domainName, zoneId, accountId);
+            if (registration?.DelegationType != "Hosted")
+                return (false, "No se encontró el subdominio administrado por esta cuenta.");
 
             bool isBaseName = string.Equals(fqdn, baseFqdn, StringComparison.OrdinalIgnoreCase);
             if (isBaseName && string.Equals(
@@ -595,36 +563,35 @@ namespace uy.federicod.dnsmanager.logic
                     HostedRecordRules.CnameType,
                     StringComparison.OrdinalIgnoreCase))
             {
-                return (false, "A CNAME-based domain cannot have additional records at the base hostname.");
+                return (false, "El nombre base usa un CNAME. Creá el registro en un nombre descendiente.");
             }
 
             // Validaciones básicas según tipo
             if (cfType == DnsRecordType.A &&
                 (!System.Net.IPAddress.TryParse(content, out var address) ||
                  address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork))
-                return (false, "Content must be a valid IPv4 for A records.");
+                return (false, "Ingresá una dirección IPv4 válida para el registro A.");
             if (cfType == DnsRecordType.Cname)
             {
-                if (!HostedRecordRules.TryNormalizeHostname(content, out var normalizedHostname))
-                    return (false, "Content must be a complete DNS name without a scheme, port, or path. A final dot is optional.");
+                if (!HostedRecordRules.TryNormalizeTarget("CNAME", content, fqdn, out var normalizedHostname, out var targetError))
+                    return (false, targetError);
                 content = normalizedHostname;
                 // Evitar CNAME en el baseFQDN si ya existe A base (restricción)
                 if (isBaseName)
-                    return (false, "Cannot create CNAME on base host because an A base record exists.");
+                    return (false, "El nombre base ya tiene un registro A. Usá otro nombre para el CNAME.");
             }
 
             int priorityValue = 0;
             if (cfType == DnsRecordType.Mx)
             {
                 // Parse and validate priority
-                if (!int.TryParse(recordPriority, out priorityValue) || priorityValue < 0)
-                {
-                    priorityValue = 10; // default priority
-                }
+                if (!int.TryParse(recordPriority ?? "10", out priorityValue) || priorityValue is < 0 or > 65535)
+                    return (false, "La prioridad MX debe ser un número entre 0 y 65535.");
 
                 // Normalize MX content (mail exchanger host)
-                content = NormalizeHost(content);
-                if (string.IsNullOrWhiteSpace(content)) return (false, "Content must be a valid hostname for MX.");
+                if (!HostedRecordRules.TryNormalizeHostname(content, out var mailServer))
+                    return (false, "Ingresá el nombre DNS completo del servidor de correo.");
+                content = mailServer;
             }
 
             var newRec = new NewDnsRecord
@@ -644,12 +611,12 @@ namespace uy.federicod.dnsmanager.logic
 
             var cf = await s.client.Zones.DnsRecords.AddAsync(zoneId, newRec);
             if (!cf.Success)
-                return (false, cf.Errors?.FirstOrDefault()?.Message ?? "Cloudflare add failed.");
+                return (false, cf.Errors?.FirstOrDefault()?.Message ?? "No se pudo publicar el registro en Cloudflare.");
 
             // (Opcional) persistir best-effort en Records
             await TryUpsertRecordAsync(domainName, zoneId, accountId, cf.Result);
 
-            return (true, $"{type.ToUpperInvariant()} record created.");
+            return (true, $"Publicaste el registro {type.ToUpperInvariant()}.");
         }
 
         // Eliminar registro Hosted (protegido: no borra el A base)
@@ -659,72 +626,41 @@ namespace uy.federicod.dnsmanager.logic
             string recordId,
             string accountId)
         {
-            if (string.IsNullOrWhiteSpace(zoneId)) return (false, "ZoneId is required.");
-            if (string.IsNullOrWhiteSpace(domainName)) return (false, "DomainName is required.");
-            if (string.IsNullOrWhiteSpace(recordId)) return (false, "RecordId is required.");
+            if (string.IsNullOrWhiteSpace(zoneId)) return (false, "Falta la zona.");
+            if (string.IsNullOrWhiteSpace(domainName)) return (false, "Falta el subdominio.");
+            if (string.IsNullOrWhiteSpace(recordId)) return (false, "Falta identificar el registro.");
 
             var zonesById = await s.GetAvailableZonesByIdAsync();
             if (!zonesById.TryGetValue(zoneId, out var zoneName))
-                return (false, "Zone not found.");
+                return (false, "La zona no está disponible.");
 
             string baseFqdn = $"{domainName}.{zoneName}".ToLowerInvariant();
 
-            var registration = await GetHostedRegistrationAsync(domainName, zoneId, accountId);
-            if (!registration.Exists)
-                return (false, "The hosted domain was not found for the current user.");
+            var registration = await FindRegistrationAsync(domainName, zoneId, accountId);
+            if (registration?.DelegationType != "Hosted")
+                return (false, "No se encontró el subdominio administrado por esta cuenta.");
 
             var details = await s.client.Zones.DnsRecords.GetDetailsAsync(zoneId, recordId);
             if (!details.Success || details.Result == null)
-                return (false, "Record not found.");
+                return (false, "No se encontró el registro.");
 
             var rec = details.Result;
             if (!HostedRecordRules.IsWithinDomainTree(rec.Name, baseFqdn))
-                return (false, "The record does not belong to the hosted domain.");
+                return (false, "El registro no pertenece a este subdominio.");
 
             if (HostedRecordRules.IsBaseRecord(rec.Type.ToString(), rec.Name, baseFqdn))
-                return (false, "The original hosted record cannot be deleted individually.");
+                return (false, "El registro base no se puede eliminar por separado.");
 
             var del = await s.client.Zones.DnsRecords.DeleteAsync(zoneId, recordId);
             if (!del.Success)
-                return (false, del.Errors?.FirstOrDefault()?.Message ?? "Cloudflare delete failed.");
+                return (false, del.Errors?.FirstOrDefault()?.Message ?? "No se pudo eliminar el registro en Cloudflare.");
 
             await TryDeleteRecordAsync(domainName, zoneId, recordId);
 
-            return (true, "Record deleted.");
+            return (true, "Eliminaste el registro.");
         }
 
         #region Helpers (privados)
-
-        private async Task<(bool Exists, string? HostedRecordType)> GetHostedRegistrationAsync(
-            string domainName,
-            string zoneId,
-            string accountId)
-        {
-            using var connection = new MySqlConnection(s.DBConnString);
-            await connection.OpenAsync();
-
-            using var command = connection.CreateCommand();
-            command.CommandText = @"SELECT HostedRecordType
-FROM Domains
-WHERE DomainName = @DomainName
-  AND ZoneId = @ZoneId
-  AND AccountId = @AccountId
-  AND DelegationType = 'Hosted'";
-            command.Parameters.AddWithValue("@DomainName", domainName);
-            command.Parameters.AddWithValue("@ZoneId", zoneId);
-            command.Parameters.AddWithValue("@AccountId", accountId);
-
-            object? value = await command.ExecuteScalarAsync();
-            if (value is null)
-            {
-                return (false, null);
-            }
-
-            string hostedRecordType = value == DBNull.Value
-                ? HostedRecordRules.AddressType
-                : value.ToString() ?? HostedRecordRules.AddressType;
-            return (true, hostedRecordType);
-        }
 
         private static string NormalizeNs(string ns)
         {
@@ -800,12 +736,6 @@ WHERE DomainName=@DomainName AND ZoneId=@ZoneId AND Nameserver=@Nameserver;";
             return h;
         }
 
-        private static string NormalizeHost(string host)
-        {
-            var h = TrimDot(host);
-            return string.IsNullOrWhiteSpace(h) ? null : h.ToLowerInvariant();
-        }
-
         private async Task TryUpsertRecordAsync(string domainName, string zoneId, string accountId, CloudFlare.Client.Api.Zones.DnsRecord.DnsRecord r)
         {
             try
@@ -838,7 +768,7 @@ ON DUPLICATE KEY UPDATE
                 cmd.Parameters.AddWithValue("@Comment", r.Comment ?? "");
                 cmd.Parameters.AddWithValue("@Id", r.Id ?? "");
                 cmd.Parameters.AddWithValue("@Ttl", r.Ttl);
-                cmd.Parameters.AddWithValue("@Proxied", (bool)r.Proxied ? "true" : "false");
+                cmd.Parameters.AddWithValue("@Proxied", r.Proxied == true ? "true" : "false");
                 cmd.Parameters.AddWithValue("@Proxiable", "true");
                 cmd.Parameters.AddWithValue("@ZoneName", (await s.GetAvailableZonesByIdAsync())[zoneId]);
                 cmd.Parameters.AddWithValue("@CreatedOn", DateTime.UtcNow.ToString("s"));

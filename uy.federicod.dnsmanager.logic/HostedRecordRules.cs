@@ -27,7 +27,7 @@ public static class HostedRecordRules
 
         if (!TryNormalizeRecordType(recordType, out var normalizedType))
         {
-            errorMessage = "Choose A or CNAME as the base record type.";
+            errorMessage = "Elegí A o CNAME como registro base.";
             return false;
         }
 
@@ -36,7 +36,7 @@ public static class HostedRecordRules
             if (!IPAddress.TryParse(value?.Trim(), out var address) ||
                 address.AddressFamily != AddressFamily.InterNetwork)
             {
-                errorMessage = "Enter a valid IPv4 address for the A record.";
+                errorMessage = "Ingresá una dirección IPv4 válida para el registro A.";
                 return false;
             }
 
@@ -47,13 +47,13 @@ public static class HostedRecordRules
 
         if (!TryNormalizeHostname(value, out normalizedTarget))
         {
-            errorMessage = "Enter a valid fully qualified hostname without a scheme, port, or path.";
+            errorMessage = "Ingresá un nombre DNS completo, sin protocolo, puerto ni ruta.";
             return false;
         }
 
         if (string.Equals(normalizedTarget, TrimTrailingDot(baseFqdn), StringComparison.OrdinalIgnoreCase))
         {
-            errorMessage = "A CNAME cannot point to its own hostname.";
+            errorMessage = "Un CNAME no puede apuntar a su propio nombre.";
             return false;
         }
 
@@ -97,7 +97,7 @@ public static class HostedRecordRules
 
         if (string.IsNullOrWhiteSpace(input))
         {
-            errorMessage = "Enter a record name.";
+            errorMessage = "Ingresá el nombre del registro.";
             return false;
         }
 
@@ -126,13 +126,13 @@ public static class HostedRecordRules
 
         if (!TryNormalizeHostname(normalizedName, out normalizedName))
         {
-            errorMessage = "Enter a valid DNS name using letters, numbers, hyphens, underscores, and dots.";
+            errorMessage = "Usá letras sin tilde, números, guiones, guiones bajos y puntos para el nombre DNS.";
             return false;
         }
 
         if (!IsWithinDomainTree(normalizedName, normalizedBase))
         {
-            errorMessage = "The record name must be the hosted domain or one of its descendants.";
+            errorMessage = "El registro debe pertenecer a tu subdominio o a uno de sus descendientes.";
             return false;
         }
 

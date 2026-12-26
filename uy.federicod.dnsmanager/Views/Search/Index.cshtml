@@ -1,54 +1,76 @@
-﻿@using uy.federicod.dnsmanager.logic.Models
-@model SearchModel
+@model SearchViewModel
 @{
-    ViewData["Title"] = "Search domain";
+    ViewData["Title"] = "Buscar subdominio";
 }
-<div class="pagetitle">
-    <h1>@ViewData["Title"]</h1>
-</div><!-- End Page Title -->
-
-<section class="section">
-    <div class="row">
-        <div class="col-lg-6">
-
-            <div class="card">
-                <div class="card-body">
-                    <h5 class="card-title">Choose a subdomain to register:</h5>
-
-                    <form asp-action="Index" asp-controller="Search">
-                        <div class="row mb-3">
-                            <label asp-for="Domain" for="domain" class="col-sm-4 col-form-label">
-                                Your requested subdomain:
-                            </label>
-                            <div class="col-sm-8">
-                                <input asp-for="Domain" type="text" name="domain" id="domain" class="form-control" />
-                            </div>
-                        </div>
-                        <div class="row mb-3">
-                            <label name="Available" for="Available" class="col-sm-4 col-form-label">Available domains:</label>
-                            <div class="col-sm-8">
-                                <ul class="list-group">
-                                    @foreach (KeyValuePair<string, string> item in ViewBag.allzones)
-                                    {
-                                        <li class="list-group-item">@item.Key</li>
-                                    }
-                                </ul>
-                            </div>
-                        </div>
-                        <div class="text-center">
-                            <input type="submit" class="btn btn-primary" value="Search" />
-                            <button type="reset" class="btn btn-secondary">Reset</button>
-                        </div>
-                    </form>
+<div class="narrow">
+    <header class="page-heading">
+        <h1>Buscar subdominio</h1>
+        <p>Elegí un nombre y comprobá en qué zonas está disponible.</p>
+    </header>
+    <partial name="_Notice" />
+    @if (Model.Zones.Length == 0)
+    {
+        <div class="notice" role="status">No hay zonas habilitadas en este momento. Consultá con tu docente.</div>
+    }
+    else
+    {
+        <form class="surface search-form" asp-controller="Search" asp-action="Index" method="post" data-busy>
+            <label for="domain">Nombre del subdominio</label>
+            <div class="inline-form">
+                <div class="search-entry">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input id="domain" name="domain" type="text" value="@Model.Domain" autocomplete="off" autocapitalize="none" placeholder="grupo7" required
+                           maxlength="63" spellcheck="false" aria-describedby="name-help name-error" aria-invalid="@(!ViewData.ModelState.IsValid ? "true" : "false")" />
+                    <a class="clear" asp-action="Index" aria-label="Limpiar búsqueda" title="Limpiar búsqueda">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                    </a>
                 </div>
+                <button class="button primary" type="submit">Buscar</button>
             </div>
-        </div>
-    </div>
-</section>
-
-
-
-
-
-
-
+            <small id="name-help">Escribí solo el nombre, sin la zona. Podés usar letras sin tilde, números y guiones internos.</small>
+            <span asp-validation-for="Domain" id="name-error" role="alert" tabindex="-1"></span>
+        </form>
+        @if (Model.Results == null)
+        {
+            <h2 class="subheading">Zonas habilitadas</h2>
+            <ul class="rows" aria-label="Zonas habilitadas">
+                @foreach (string zone in Model.Zones)
+                {
+                    <li>
+                        <i class="bi bi-globe2" aria-hidden="true"></i>
+                        <span class="fqdn"><span class="prefix" data-preview>grupo7</span>.@zone</span>
+                    </li>
+                }
+            </ul>
+            <p class="hint">Los nombres son ejemplos hasta que hagas la búsqueda. Consultar la disponibilidad es gratis y no reserva el subdominio.</p>
+        }
+        else
+        {
+            <h2 class="subheading">Resultados</h2>
+            <ul class="rows results" aria-label="Resultados de la búsqueda">
+                @foreach (var result in Model.Results)
+                {
+                    <li>
+                        <div class="grow">
+                            <span class="fqdn">@result.Domain<span>.@result.ZoneName</span></span>
+                            @if (result.Available)
+                            {
+                                <span class="available"><i class="bi bi-check-circle" aria-hidden="true"></i> Disponible</span>
+                            }
+                            else
+                            {
+                                <small>@result.Message</small>
+                            }
+                        </div>
+                        @if (result.Available)
+                        {
+                            <a class="button secondary" asp-controller="Domain" asp-action="Register" asp-route-id="@result.Domain" asp-route-zone="@result.ZoneName"
+                               aria-label="Elegir @result.Domain.@result.ZoneName">Elegir <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                        }
+                    </li>
+                }
+            </ul>
+            <p class="hint">Se confirma la disponibilidad al registrar el subdominio.</p>
+        }
+    }
+</div>

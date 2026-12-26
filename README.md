@@ -1,8 +1,17 @@
-# DNS Manager
+# DNS Manager 2.0
 
 DNS Manager es una aplicacion educativa para que estudiantes de la Universidad ORT Uruguay practiquen la publicacion y administracion de DNS sin tener que comprar un dominio. Cada usuario autenticado puede buscar y registrar un subdominio dentro de una de las zonas habilitadas por la institucion.
 
 Produccion: `https://dnsmanager.federicod.com`
+
+## Para usarlo en clase
+
+- [Guía DNS](https://dnsmanager.federicod.com/#guia) permite comparar A, CNAME, TXT, MX y NS con ejemplos simulados. Funciona sin cuenta y sin consultas a Cloudflare.
+- [Autoevaluación](https://dnsmanager.federicod.com/#ejercicios) plantea cinco situaciones con devolución inmediata. No registra calificaciones.
+- [Buscar subdominio](https://dnsmanager.federicod.com/Search) requiere la cuenta institucional. Los cambios que se confirmen se publican en DNS real.
+- [Mis subdominios](https://dnsmanager.federicod.com/Domain/My) reúne los nombres de la cuenta y permite copiar una consulta `nslookup` por registro.
+
+La [guía para docentes](docs/practica-dns.md) propone una práctica sin compras, con verificación y limpieza. El servicio es una iniciativa de docentes de la Facultad de Ingeniería y el soporte corresponde al curso.
 
 ## Que permite hacer
 
@@ -57,6 +66,18 @@ Compilar la aplicacion web:
 ```powershell
 dotnet build uy.federicod.dnsmanager/uy.federicod.dnsmanager.UI.csproj
 ```
+
+Validar la interfaz y generar una entrega reproducible desde la raíz del repositorio con el SDK y el runtime .NET 8 instalados. Si usás un SDK más reciente, también necesitás el runtime 8 para ejecutar las pruebas.
+
+```powershell
+dotnet restore uy.federicod.dnsmanager.tests -p:NuGetAuditMode=all
+dotnet test uy.federicod.dnsmanager.tests -c Release --no-restore
+dotnet publish uy.federicod.dnsmanager/uy.federicod.dnsmanager.UI.csproj -c Release -r linux-x64 --self-contained false -o artifacts/release-2.0
+```
+
+Para desarrollo local, usá `dotnet run --project uy.federicod.dnsmanager/uy.federicod.dnsmanager.UI.csproj` y abrí la dirección HTTPS que anuncia Kestrel. La portada y los ejercicios no necesitan base ni token. La gestión requiere configuración externa y acceso a los servicios. Las pruebas web usan un servidor en memoria y metadatos OIDC simulados. No escriben registros DNS.
+
+No se requiere Node para compilar. CSS, JavaScript, imagen, íconos y fuente local se incluyen en la publicación. Usá un directorio nuevo para cada entrega y verificá que no contenga configuración de desarrollo.
 
 La solucion tambien conserva el proyecto historico de SQL Server. Para validar el runtime actual se debe compilar el `.csproj` web, ya que el `.sqlproj` puede requerir herramientas SSDT que no forman parte del entorno .NET normal.
 
