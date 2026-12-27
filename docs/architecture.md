@@ -117,3 +117,13 @@ La guía agrupa Mac y Linux porque ambos usan `dig +short`. Las vistas de gesti�
 `DomainManagementViewModel.LookupCommands` valida el tipo y normaliza el nombre completo antes de crear `DnsLookupCommands`. Los comandos usan el nombre absoluto con un punto final. Solo se interpolan ese nombre y el tipo admitido. La prioridad, el contenido y los destinos quedan fuera del texto copiado.
 
 La vista parcial `_QueryCopy` ofrece los tres comandos como texto desplegable. `initQueryCopy` los lee y habilita un selector independiente por fila con Windows CMD como opción inicial. El filtro y el ordenamiento solo usan las columnas de datos. Las selecciones permanecen en las filas al paginar, ordenar o filtrar. La aplicación escribe en el portapapeles al pulsar **Copiar** y ofrece copia manual si el navegador deniega el acceso.
+
+## Seguridad de MySqlConnector en la versión 2.2.1
+
+El 27 de diciembre de 2026 se actualizó la referencia directa de la capa de lógica de `MySqlConnector 2.6.2` a [3.1.0](https://mysqlconnector.net/overview/version-history/). El mantenedor incluye 2.6.2 en los rangos afectados por tres avisos publicados el 25 de diciembre. La auditoría de NuGet todavía no los señaló al revisar esa versión.
+
+- [GHSA-7mx5-fvfm-f6jj](https://github.com/mysql-net/MySqlConnector/security/advisories/GHSA-7mx5-fvfm-f6jj) afecta la validación diferida de certificados con `VerifyCA` o `VerifyFull`.
+- [GHSA-w59r-f6h9-v29h](https://github.com/mysql-net/MySqlConnector/security/advisories/GHSA-w59r-f6h9-v29h) afecta la validación del certificado del servidor al configurar `SslCa`.
+- [GHSA-jx6c-6rxp-3j2m](https://github.com/mysql-net/MySqlConnector/security/advisories/GHSA-jx6c-6rxp-3j2m) describe el riesgo de enviar credenciales de Windows al negociar GSSAPI con un servidor sin verificar.
+
+La aplicación sigue en .NET 8 y conserva las consultas parametrizadas, el esquema y la configuración externa. El servicio Linux conecta con MySQL local mediante `SslMode=Preferred`. Ese modo permite TLS si el servidor lo ofrece y no verifica su identidad. La actualización corrige el conector sin cambiar la política de transporte. Para validar la identidad del servidor con `VerifyFull` se necesita un certificado confiable que coincida con el nombre de conexión. Ver las [opciones de conexión](https://mysqlconnector.net/connection-options/).

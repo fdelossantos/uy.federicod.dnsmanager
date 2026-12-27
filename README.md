@@ -1,4 +1,4 @@
-# DNS Manager 2.2
+# DNS Manager 2.2.1
 
 DNS Manager es una aplicacion educativa para que estudiantes de la Universidad ORT Uruguay practiquen la publicacion y administracion de DNS sin tener que comprar un dominio. Cada usuario autenticado puede buscar y registrar un subdominio dentro de una de las zonas habilitadas por la institucion.
 
@@ -72,8 +72,10 @@ Validar la interfaz y generar una entrega reproducible desde la raíz del reposi
 ```powershell
 dotnet restore uy.federicod.dnsmanager.tests -p:NuGetAuditMode=all
 dotnet test uy.federicod.dnsmanager.tests -c Release --no-restore
-dotnet publish uy.federicod.dnsmanager/uy.federicod.dnsmanager.UI.csproj -c Release -r linux-x64 --self-contained false -o artifacts/release-2.2
+dotnet publish uy.federicod.dnsmanager/uy.federicod.dnsmanager.UI.csproj -c Release -r linux-x64 --self-contained false -o artifacts/release-2.2.1
 ```
+
+Para revisar el conector de MySQL, ejecutá `dotnet list uy.federicod.dnsmanager.logic package` y `dotnet list uy.federicod.dnsmanager package --vulnerable --include-transitive`. Contrastá la versión resuelta con los [avisos del mantenedor](https://github.com/mysql-net/MySqlConnector/security/advisories). La entrega 2.2.1 usa `MySqlConnector 3.1.0`.
 
 Para comprobar los comandos, las vistas de gestión y los ejemplos de la guía, ejecutá `dotnet test uy.federicod.dnsmanager.tests -c Release --filter "FullyQualifiedName~Lookup|FullyQualifiedName~QueryExamples"`. Las pruebas de gestión usan datos ficticios en memoria. En el navegador, abrí `/#guia`, seleccioná PowerShell y cambiá de A a MX. Comprobá que se mantenga PowerShell, aparezca la prioridad y puedas avanzar a Mac/Linux y volver a CMD.
 

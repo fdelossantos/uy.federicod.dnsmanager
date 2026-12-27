@@ -87,6 +87,12 @@ En este host compartido, `/home/fdcom/apps/dnsmanager/releases` y los directorio
 
 Antes de reemplazar una entrega, cotejar el identificador del código servido y el manifiesto NuGet de la release. Si una entrega histórica contiene vistas compiladas que difieren del árbol Git limpio, un mantenimiento exclusivo de dependencias puede conservar el ejecutable, los ensamblados propios y los contenidos instalados e incorporar las dependencias y el manifiesto de la publicación compatible. Verificar los hashes de los archivos conservados, probar el directorio nuevo con Entra en loopback y conservar la entrega anterior como reversión. Validar el endpoint de salud y los desafíos de autenticación después de activar el enlace. Para auditar todas las dependencias se puede usar `dotnet restore -p:NuGetAuditMode=all`.
 
+### Comprobación de MySqlConnector
+
+Para la versión 2.2.1, comprobar que `uy.federicod.dnsmanager.UI.deps.json` identifica `MySqlConnector/3.1.0` y cotejar el SHA-256 de `MySqlConnector.dll` con la biblioteca `lib/net8.0` del paquete NuGet verificado. Publicar el directorio completo, incluidas las dependencias transitivas de registro, inyección de dependencias y diagnóstico.
+
+Antes de activar la entrega, probar con una identidad sintética en una instancia privada según los pasos 3 y 4. Los GET de `/Search` y `/Domain/My` deben mostrar las zonas habilitadas y la lista de esa identidad, que puede estar vacía. Así se prueban lecturas asíncronas y parametrizadas sin modificar datos. El endpoint `/healthz` solo verifica que el proceso responde. Detener la instancia temporal, retirar el socket y verificar Entra antes de activar la entrega.
+
 ## Entregas 2.x
 
 1. Ejecutar la compilación, las pruebas y la publicación del README. No hay migración SQL adicional a las dos existentes. Validar que la publicación solo contiene configuración pública con marcadores y que la fuente, el SVG, el WebP, `lab.css`, `lab.js` y las fuentes de los íconos están presentes.
